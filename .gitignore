@@ -3,4 +3,4 @@
 .env*
 !.env.example
 dist
-/generated/prisma
+/src/generated
