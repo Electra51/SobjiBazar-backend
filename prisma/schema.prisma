@@ -11,3 +11,21 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+
+model specialty{
+  id          Int      @id @default(autoincrement())
+  title        String   @unique @db.Text
+  description String?
+  icon        String?  @db.VarChar(255)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  isDeleted   Boolean  @default(false)
+  deletedAt   DateTime?
+
+  @@index([isDeleted], name:"specialty_isDeleted_index")
+  @@index([title], name:"specialty_title_index")
+  @@map("specialty")
+
+}
