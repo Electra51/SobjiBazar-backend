@@ -1,5 +1,6 @@
 import { UserStatus } from "../../../generated/prisma/enums";
 import { auth } from "../../lib/auth";
+import { prisma } from "../../lib/prisma";
 
 interface RegisterUserPayload {
   name: string;
@@ -26,7 +27,19 @@ const registerUser = async (payload: RegisterUserPayload) => {
     throw new Error("User registration failed");
   }
 
-  return data;
+  const customer = await prisma.$transaction(async (tx) => {
+    const customerTx = await tx.customer.create({
+      data: {
+        userId: data.user.id,
+        name: payload.name,
+        email: payload.email,
+      },
+    });
+
+    return customerTx;
+  });
+
+  return { ...data, customer };
 };
 
 const loginUser = async (payload: LoginUserPayload) => {
@@ -51,6 +64,7 @@ const loginUser = async (payload: LoginUserPayload) => {
   if (data.user.status === UserStatus.DELETED) {
     throw new Error("User account has been deleted.");
   }
+
   return data;
 };
 
