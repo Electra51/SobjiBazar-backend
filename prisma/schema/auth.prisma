@@ -1,15 +1,5 @@
 
-enum Role{
-  USER
-  ADMIN
-  CUSTOMER
-}
 
-enum UserStatus {
-  ACTIVE
-  DELETED
-  BLOCKED
-}
 model User {
   id            String    @id
   name          String

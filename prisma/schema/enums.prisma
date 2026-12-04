@@ -1,0 +1,11 @@
+enum Role{
+  USER
+  ADMIN
+  CUSTOMER
+}
+
+enum UserStatus {
+  ACTIVE
+  DELETED
+  BLOCKED
+}
