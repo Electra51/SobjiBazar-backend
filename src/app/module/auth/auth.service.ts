@@ -27,19 +27,32 @@ const registerUser = async (payload: RegisterUserPayload) => {
     throw new Error("User registration failed");
   }
 
-  const customer = await prisma.$transaction(async (tx) => {
-    const customerTx = await tx.customer.create({
-      data: {
-        userId: data.user.id,
-        name: payload.name,
-        email: payload.email,
-      },
+  //transaction to create customer record in the database profile creation
+
+  try {
+    const customer = await prisma.$transaction(async (tx) => {
+      const customerTx = await tx.customer.create({
+        data: {
+          userId: data.user.id,
+          name: payload.name,
+          email: payload.email,
+        },
+      });
+
+      return customerTx;
     });
 
-    return customerTx;
-  });
-
-  return { ...data, customer };
+    return { ...data, customer };
+  } catch (error) {
+    console.log("transaction error: ", error);
+    //missmatch data delete
+    await prisma.user.delete({
+      where: {
+        id: data.user.id,
+      },
+    });
+    throw error;
+  }
 };
 
 const loginUser = async (payload: LoginUserPayload) => {
