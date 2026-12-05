@@ -1,11 +1,22 @@
-enum Role{
-  USER
-  ADMIN
+enum Role {
   CUSTOMER
+  SELLER
+  ADMIN
 }
 
 enum UserStatus {
   ACTIVE
-  DELETED
-  BLOCKED
+  SUSPENDED
+}
+
+enum ApplicationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
 }
