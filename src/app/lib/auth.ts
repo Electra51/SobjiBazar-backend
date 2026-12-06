@@ -1,6 +1,8 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import ms from "ms";
 import { Role, UserStatus } from "../../generated/prisma/enums";
+import { envVars } from "../config/env";
 import { prisma } from "./prisma";
 
 export const auth = betterAuth({
@@ -14,7 +16,7 @@ export const auth = betterAuth({
       role: {
         type: "string",
         required: true,
-        defaultValue: Role.USER,
+        defaultValue: Role.CUSTOMER,
       },
       status: {
         type: "string",
@@ -36,6 +38,15 @@ export const auth = betterAuth({
         required: false,
         defaultValue: null,
       },
+    },
+  },
+
+  session: {
+    expiresIn: Number(ms(Number(envVars.BETTER_AUTH_SESSION_TOKEN_EXPIRES_IN))),
+    updateAge: Number(ms(Number(envVars.BETTER_AUTH_SESSION_TOKEN_UPDATE_AGE))),
+    cookieCache: {
+      enabled: true,
+      maxAge: Number(ms(Number(envVars.BETTER_AUTH_SESSION_TOKEN_EXPIRES_IN))),
     },
   },
 });

@@ -2,12 +2,13 @@ import { Gender } from "../../../generated/prisma/enums";
 
 export interface ICreateSeller {
   password: string;
-  doctor: {
+  seller: {
     name: string;
     email: string;
     contactNumber?: string;
     profilePhoto?: string;
     address?: string;
+    role?: string;
     registrationNumber: string;
     gender: Gender;
   };

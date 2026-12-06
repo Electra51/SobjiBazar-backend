@@ -1,19 +1,10 @@
 import { UserStatus } from "../../../generated/prisma/enums";
 import { auth } from "../../lib/auth";
 import { prisma } from "../../lib/prisma";
+import { tokenUtils } from "../../utils/token";
+import { ILoginUserPayload, IRegisterPatientPayload } from "./auth.interface";
 
-interface RegisterUserPayload {
-  name: string;
-  email: string;
-  password: string;
-}
-
-interface LoginUserPayload {
-  email: string;
-  password: string;
-}
-
-const registerUser = async (payload: RegisterUserPayload) => {
+const registerUser = async (payload: IRegisterPatientPayload) => {
   const { name, email, password } = payload;
   const data = await auth.api.signUpEmail({
     body: {
@@ -27,7 +18,7 @@ const registerUser = async (payload: RegisterUserPayload) => {
     throw new Error("User registration failed");
   }
 
-  //transaction to create customer record in the database profile creation
+  //TODO : Create customer Profile In Transaction After Sign Up Of customer In User Model
 
   try {
     const customer = await prisma.$transaction(async (tx) => {
@@ -42,10 +33,35 @@ const registerUser = async (payload: RegisterUserPayload) => {
       return customerTx;
     });
 
-    return { ...data, customer };
+    const accessToken = tokenUtils.getAccessToken({
+      userId: data.user.id,
+      role: data.user.role,
+      name: data.user.name,
+      email: data.user.email,
+      status: data.user.status,
+      isDeleted: data.user.isDeleted,
+      emailVerified: data.user.emailVerified,
+    });
+
+    const refreshToken = tokenUtils.getRefreshToken({
+      userId: data.user.id,
+      role: data.user.role,
+      name: data.user.name,
+      email: data.user.email,
+      status: data.user.status,
+      isDeleted: data.user.isDeleted,
+      emailVerified: data.user.emailVerified,
+    });
+
+    return {
+      ...data,
+      accessToken,
+      refreshToken,
+      customer,
+    };
   } catch (error) {
     console.log("transaction error: ", error);
-    //missmatch data delete
+    //mismatch data delete
     await prisma.user.delete({
       where: {
         id: data.user.id,
@@ -55,9 +71,8 @@ const registerUser = async (payload: RegisterUserPayload) => {
   }
 };
 
-const loginUser = async (payload: LoginUserPayload) => {
+const loginUser = async (payload: ILoginUserPayload) => {
   const { email, password } = payload;
-
   const data = await auth.api.signInEmail({
     body: {
       email,
@@ -78,7 +93,32 @@ const loginUser = async (payload: LoginUserPayload) => {
     throw new Error("User account has been deleted.");
   }
 
-  return data;
+  const accessToken = tokenUtils.getAccessToken({
+    userId: data.user.id,
+    role: data.user.role,
+    name: data.user.name,
+    email: data.user.email,
+    status: data.user.status,
+    isDeleted: data.user.isDeleted,
+    emailVerified: data.user.emailVerified,
+  });
+
+  const refreshToken = tokenUtils.getRefreshToken({
+    userId: data.user.id,
+    role: data.user.role,
+    name: data.user.name,
+    email: data.user.email,
+    status: data.user.status,
+    isDeleted: data.user.isDeleted,
+    emailVerified: data.user.emailVerified,
+  });
+
+  return {
+    ...data,
+    token: data.token,
+    accessToken,
+    refreshToken,
+  };
 };
 
 export const AuthService = {
