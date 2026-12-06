@@ -1,6 +1,5 @@
 import { Response } from "express";
 import { JwtPayload, SignOptions } from "jsonwebtoken";
-import ms from "ms";
 import { envVars } from "../config/env";
 import { cookieUtils } from "./cookie";
 import { jwtUtils } from "./jwt";
@@ -27,34 +26,31 @@ const getRefreshToken = (payload: JwtPayload) => {
 };
 
 const setAccessTokenCookie = (res: Response, token: string) => {
-  const maxAge = ms(Number(envVars.ACCESS_TOKEN_EXPIRES_IN));
   cookieUtils.setCookie(res, "accessToken", token, {
     httpOnly: true,
     secure: true,
     sameSite: "none",
-    maxAge: Number(maxAge),
+    maxAge: 60 * 60 * 60 * 24,
   });
 };
 
 const setRefreshTokenCookie = (res: Response, token: string) => {
-  const maxAge = ms(Number(envVars.ACCESS_TOKEN_EXPIRES_IN));
   cookieUtils.setCookie(res, "accessToken", token, {
     httpOnly: true,
     secure: true,
     sameSite: "none",
     path: "/",
-    maxAge: Number(maxAge),
+    maxAge: 60 * 60 * 60 * 24,
   });
 };
 
 const setBetterAuthSessionCookie = (res: Response, token: string) => {
-  const maxAge = ms(Number(envVars.REFRESH_TOKEN_EXPIRES_IN));
   cookieUtils.setCookie(res, "better-auth.session_token", token, {
     httpOnly: true,
     secure: true,
     sameSite: "none",
     path: "/",
-    maxAge: Number(maxAge),
+    maxAge: 60 * 60 * 60 * 24,
   });
 };
 export const tokenUtils = {
