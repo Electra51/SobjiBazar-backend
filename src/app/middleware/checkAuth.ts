@@ -63,6 +63,12 @@ export const checkAuth =
             );
           }
 
+          req.user = {
+            userId: user.id,
+            role: user.role,
+            email: user.email,
+          };
+
           return next();
         }
       }
@@ -85,6 +91,7 @@ export const checkAuth =
           "Forbidden access! You do not have permission to access this resource",
         );
       }
+
       next();
     } catch (error: any) {
       next(error);

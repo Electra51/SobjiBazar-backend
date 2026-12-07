@@ -1,4 +1,5 @@
 import { UserStatus } from "../../../generated/prisma/enums";
+import { IRequestUser } from "../../interfaces/requestUser.interface";
 import { auth } from "../../lib/auth";
 import { prisma } from "../../lib/prisma";
 import { tokenUtils } from "../../utils/token";
@@ -121,7 +122,25 @@ const loginUser = async (payload: ILoginUserPayload) => {
   };
 };
 
+const getMe = async (user: IRequestUser) => {
+  const isUserExists = await prisma.user.findUnique({
+    where: {
+      id: user.userId,
+    },
+    include: {
+      customer: true,
+      seller: true,
+      admin: true,
+    },
+  });
+  if (!isUserExists) {
+    throw new Error("User not found");
+  }
+  return isUserExists;
+};
+
 export const AuthService = {
   registerUser,
   loginUser,
+  getMe,
 };
