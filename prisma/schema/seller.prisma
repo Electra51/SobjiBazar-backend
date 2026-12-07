@@ -1,0 +1,26 @@
+model Seller {  
+    id        String   @id @default(uuid(7))
+    name      String
+    email     String   @unique
+    contactNumber     String?
+    profilePhoto String?
+    address   String?
+    isDeleted Boolean  @default(false)
+    deletedAt DateTime?
+    registrationNumber String?
+    gender Gender?
+    averageRating Float? @default(0.0)
+    createdAt DateTime @default(now())
+    updatedAt DateTime @updatedAt
+    
+    //relations
+    
+    userId String? @unique
+    user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    
+    @@index([email], name:"seller_email_index")
+    @@index([isDeleted], name:"seller_is_deleted_index")
+    @@map("seller")
+    }       
+
+ 

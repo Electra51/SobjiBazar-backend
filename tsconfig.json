@@ -1,14 +1,16 @@
 {
-  
   "compilerOptions": {
-    "module": "commonjs",
-    "rootDir": "./src",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "target": "ES2023",
+    "rootDir": "./",
     "outDir": "./dist",
     "strict": true,
     "esModuleInterop": true,
     "skipLibCheck": true,
-    "forceConsistentCasingInFileNames": true
-    
-    
-  }
+    "forceConsistentCasingInFileNames": true,
+    "ignoreDeprecations": "6.0"
+  },
+  "include": ["src", "prisma7.config.ts"],
+  "exclude": ["node_modules", "dist"]
 }
