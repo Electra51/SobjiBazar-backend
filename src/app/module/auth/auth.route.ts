@@ -12,4 +12,5 @@ router.get(
   checkAuth(Role.ADMIN, Role.CUSTOMER, Role.SELLER, Role.USER),
   AuthController.getMe,
 );
+router.get("/refresh-token", AuthController.getNewToken);
 export const AuthRoutes = router;

@@ -33,6 +33,7 @@ const loginUser = catchAsync(async (req: Request, res: Response) => {
   const result = await AuthService.loginUser(payload);
   const { accessToken, refreshToken, token, ...rest } = result;
 
+  //3 token set on cookie
   tokenUtils.setAccessTokenCookie(res, accessToken);
   tokenUtils.setRefreshTokenCookie(res, refreshToken);
   tokenUtils.setBetterAuthSessionCookie(res, token);
@@ -61,8 +62,25 @@ const getMe = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const getNewToken = catchAsync(async (req: Request, res: Response) => {
+  const refreshToken = req.cookies.refreshToken;
+
+  const betterAuthSessionToken = req.cookies["better-auth-session-token"];
+  if (!refreshToken) {
+    throw new Error("Refresh token is missing");
+  }
+
+  const result = await AuthService.getNewToken(
+    refreshToken,
+    betterAuthSessionToken,
+  );
+
+  const { accessToken, refreshToken: newRefreshToken, sessionToken } = result;
+});
+
 export const AuthController = {
   registerUser,
   loginUser,
   getMe,
+  getNewToken,
 };
