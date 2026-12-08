@@ -13,4 +13,14 @@ router.get(
   AuthController.getMe,
 );
 router.get("/refresh-token", AuthController.getNewToken);
+router.post(
+  "/change-password",
+  checkAuth(Role.ADMIN, Role.CUSTOMER, Role.SELLER, Role.CUSTOMER),
+  AuthController.changePassword,
+);
+router.post(
+  "/logout",
+  checkAuth(Role.ADMIN, Role.SELLER, Role.CUSTOMER, Role.USER),
+  AuthController.logoutUser,
+);
 export const AuthRoutes = router;
