@@ -23,4 +23,6 @@ router.post(
   checkAuth(Role.ADMIN, Role.SELLER, Role.CUSTOMER, Role.USER),
   AuthController.logoutUser,
 );
+
+router.post("/verify-email", AuthController.verifyEmail);
 export const AuthRoutes = router;
