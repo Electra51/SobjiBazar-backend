@@ -20,3 +20,60 @@ enum Gender {
   FEMALE
   OTHER
 }
+
+enum ProductStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ProductUnit {
+  KG
+  GRAM
+  PIECE
+  PACK
+  LITRE
+  ML
+}
+
+enum PaymentMethod {
+  COD
+  ONLINE
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+enum OrderStatus {
+  PLACED
+  CONFIRMED
+  PACKING
+  OUT_FOR_DELIVERY
+  DELIVERED
+  COMPLETED
+  CANCELLED
+}
+
+enum SellerOrderStatus {
+  PLACED
+  CONFIRMED
+  PACKING
+  READY
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+}
+
+enum NotificationType {
+  ORDER_PLACED
+  ORDER_STATUS
+  SELLER_APPLICATION
+  PRODUCT_STATUS
+  PRODUCT_REVIEW
+  REVIEW_REPLY
+  SYSTEM
+}

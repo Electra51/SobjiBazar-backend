@@ -21,6 +21,8 @@ model User {
 
   sellerApplications   SellerApplication[] @relation("SellerApplicationOwner")
   reviewedApplications SellerApplication[] @relation("SellerApplicationReviewer")
+  reviewedProducts     Product[]           @relation("ProductReviewer")
+  notifications        Notification[]
 
   @@unique([email])
   @@map("user")

@@ -1,10 +1,12 @@
 import {
   ApplicationStatus,
+  NotificationType,
   Role,
   UserStatus,
 } from "../../../generated/prisma/enums";
 import { prisma } from "../../lib/prisma";
 import { AppError } from "../../shared/AppError";
+import { createNotifications } from "../notification/notification.service";
 import {
   IApplySellerPayload,
   IListSellerApplicationsQuery,
@@ -89,7 +91,7 @@ const getAllSellerApplications = async (
     ? { status: applicationStatus as ApplicationStatus }
     : {};
 
-  const [items, total] = await prisma.$transaction([
+  const [items, total] = await Promise.all([
     prisma.sellerApplication.findMany({
       where,
       include: {
@@ -126,7 +128,7 @@ const approveSellerApplication = async (
   applicationId: string,
   adminId: string,
 ) => {
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const application = await tx.sellerApplication.findUnique({
       where: { id: applicationId },
       include: {
@@ -190,7 +192,23 @@ const approveSellerApplication = async (
     });
 
     return { application: reviewedApplication, seller };
-  });
+  }, { timeout: 20000 });
+
+  try {
+    await createNotifications([
+      {
+        userId: result.application.userId,
+        type: NotificationType.SELLER_APPLICATION,
+        title: "Seller application approved",
+        message: `Your store "${result.seller.name}" is now active.`,
+        data: { applicationId, sellerId: result.seller.id },
+      },
+    ]);
+  } catch (error) {
+    console.error("Seller approval notification failed", error);
+  }
+
+  return result;
 };
 
 const rejectSellerApplication = async (
@@ -198,7 +216,7 @@ const rejectSellerApplication = async (
   adminId: string,
   adminNote?: string,
 ) => {
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const application = await tx.sellerApplication.findUnique({
       where: { id: applicationId },
     });
@@ -223,7 +241,25 @@ const rejectSellerApplication = async (
         adminNote,
       },
     });
-  });
+  }, { timeout: 20000 });
+
+  try {
+    await createNotifications([
+      {
+        userId: result.userId,
+        type: NotificationType.SELLER_APPLICATION,
+        title: "Seller application rejected",
+        message: adminNote
+          ? `Your seller application was rejected: ${adminNote}`
+          : "Your seller application was rejected.",
+        data: { applicationId },
+      },
+    ]);
+  } catch (error) {
+    console.error("Seller rejection notification failed", error);
+  }
+
+  return result;
 };
 
 const updateMySellerProfile = async (

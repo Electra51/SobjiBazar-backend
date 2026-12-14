@@ -1,0 +1,93 @@
+model Order {
+  id          String @id @default(uuid(7))
+  orderNumber String @unique
+
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
+
+  // Shipping snapshot (address may change or be deleted later)
+  shippingFullName     String
+  shippingPhone        String
+  shippingAddressLine1 String
+  shippingAddressLine2 String?
+  shippingCity         String
+  shippingState        String?
+  shippingPostalCode   String?
+  shippingCountry      String
+
+  subtotal    Float
+  deliveryFee Float @default(0)
+  discount    Float @default(0)
+  total       Float
+
+  paymentMethod PaymentMethod @default(COD)
+  paymentStatus PaymentStatus @default(PENDING)
+  status        OrderStatus   @default(PLACED)
+  note          String?
+
+  deliveryDate   DateTime?
+  deliverySlotId String?
+  deliverySlot   DeliverySlot? @relation(fields: [deliverySlotId], references: [id], onDelete: SetNull)
+
+  placedAt    DateTime  @default(now())
+  cancelledAt DateTime?
+  deliveredAt DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  sellerOrders SellerOrder[]
+
+  @@index([customerId])
+  @@index([status])
+  @@index([deliverySlotId, deliveryDate])
+  @@map("order")
+}
+
+model SellerOrder {
+  id       String @id @default(uuid(7))
+  orderId  String
+  order    Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  sellerId String
+  seller   Seller @relation(fields: [sellerId], references: [id], onDelete: Restrict)
+
+  status           SellerOrderStatus @default(PLACED)
+  subtotal         Float
+  commissionRate   Float
+  commissionAmount Float
+  sellerEarning    Float
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items OrderItem[]
+
+  @@index([orderId])
+  @@index([sellerId])
+  @@index([status])
+  @@map("seller_order")
+}
+
+model OrderItem {
+  id            String      @id @default(uuid(7))
+  sellerOrderId String
+  sellerOrder   SellerOrder @relation(fields: [sellerOrderId], references: [id], onDelete: Cascade)
+
+  variantId String?
+  variant   ProductVariant? @relation(fields: [variantId], references: [id], onDelete: SetNull)
+
+  productId    String?
+  productName  String
+  variantLabel String?
+  unit         ProductUnit
+  unitPrice    Float
+  quantity     Int
+  totalPrice   Float
+
+  createdAt DateTime @default(now())
+
+  review Review?
+
+  @@index([sellerOrderId])
+  @@index([variantId])
+  @@map("order_item")
+}

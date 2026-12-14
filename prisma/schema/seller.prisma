@@ -26,6 +26,9 @@ model Seller {
   userId String? @unique
   user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
+  products     Product[]
+  sellerOrders SellerOrder[]
+
   @@index([email], name: "seller_email_index")
   @@index([isDeleted], name: "seller_is_deleted_index")
   @@map("seller")
