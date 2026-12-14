@@ -18,6 +18,10 @@ model User {
   role          Role      @default(CUSTOMER)
   customer     Customer?
   seller       Seller?
+
+  sellerApplications   SellerApplication[] @relation("SellerApplicationOwner")
+  reviewedApplications SellerApplication[] @relation("SellerApplicationReviewer")
+
   @@unique([email])
   @@map("user")
 }

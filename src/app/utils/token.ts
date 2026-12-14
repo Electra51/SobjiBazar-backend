@@ -35,7 +35,7 @@ const setAccessTokenCookie = (res: Response, token: string) => {
 };
 
 const setRefreshTokenCookie = (res: Response, token: string) => {
-  cookieUtils.setCookie(res, "accessToken", token, {
+  cookieUtils.setCookie(res, "refreshToken", token, {
     httpOnly: true,
     secure: true,
     sameSite: "none",

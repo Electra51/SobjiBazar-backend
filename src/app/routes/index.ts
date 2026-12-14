@@ -1,10 +1,10 @@
 import { Router } from "express";
 import { AuthRoutes } from "../module/auth/auth.route";
-import { SpecialtyRoutes } from "../module/specialty/specialty.route";
+import { SellerRoutes } from "../module/seller/seller.route";
 
 const router = Router();
 
 router.use("/auth", AuthRoutes);
-router.use("/specialities", SpecialtyRoutes);
+router.use("/seller", SellerRoutes);
 
 export const IndexRoutes = router;

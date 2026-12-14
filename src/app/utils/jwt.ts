@@ -13,19 +13,19 @@ const verifyToken = (token: string, secret: string) => {
   try {
     const decoded = jwt.verify(token, secret) as JwtPayload;
     return { success: true, data: decoded };
-  } catch (error: any) {
+  } catch (error) {
     return {
       success: false,
-      message: error.message,
+      message: error instanceof Error ? error.message : "Invalid token",
       error,
     };
   }
 };
 
-const decodeToken = (token: string, secret: string) => {
+const decodeToken = (token: string) => {
   try {
     return jwt.decode(token, { complete: true });
-  } catch (error) {
+  } catch {
     throw new Error("Invalid token");
   }
 };
