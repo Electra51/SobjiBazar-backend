@@ -4,28 +4,40 @@ import { envVars } from "../../config/env";
 import { auth } from "../../lib/auth";
 import { catchAsync } from "../../shared/catchAsync";
 import { sendResponse } from "../../shared/sendResponse";
-import { cookieUtils } from "../../utils/cookie";
 import { tokenUtils } from "../../utils/token";
 import { AuthService } from "./auth.service";
 
 const registerUser = catchAsync(async (req: Request, res: Response) => {
   const payload = req.body;
-  console.log(payload);
   const result = await AuthService.registerUser(payload);
 
-  const { accessToken, refreshToken, token, ...rest } = result;
-  tokenUtils.setAccessTokenCookie(res, accessToken);
-  tokenUtils.setRefreshTokenCookie(res, refreshToken);
-  tokenUtils.setBetterAuthSessionCookie(res, token as string);
+  const { accessToken, refreshToken, token, ...rest } = result as Record<
+    string,
+    unknown
+  > & {
+    accessToken?: string;
+    refreshToken?: string;
+    token?: string;
+  };
+
+  // Registration does not authenticate the user. Clear any existing auth
+  // cookies and only set new ones if the backend actually issued tokens.
+  tokenUtils.clearAuthCookies(res);
+
+  if (accessToken && refreshToken && token) {
+    tokenUtils.setAccessTokenCookie(res, accessToken);
+    tokenUtils.setRefreshTokenCookie(res, refreshToken);
+    tokenUtils.setBetterAuthSessionCookie(res, token);
+  }
 
   sendResponse(res, {
     httpStatusCode: status.CREATED,
     success: true,
     message: "User registered successfully",
     data: {
-      token,
-      accessToken,
-      refreshToken,
+      ...(token ? { token } : {}),
+      ...(accessToken ? { accessToken } : {}),
+      ...(refreshToken ? { refreshToken } : {}),
       ...rest,
     },
   });
@@ -67,10 +79,13 @@ const getMe = catchAsync(async (req: Request, res: Response) => {
 
 const getNewToken = catchAsync(async (req: Request, res: Response) => {
   const refreshToken = req.cookies.refreshToken;
+  const betterAuthSessionToken = req.cookies["better-auth.session_token"];
 
-  const betterAuthSessionToken = req.cookies["better-auth-session-token"];
   if (!refreshToken) {
     throw new Error("Refresh token is missing");
+  }
+  if (!betterAuthSessionToken) {
+    throw new Error("Session token is missing");
   }
 
   const result = await AuthService.getNewToken(
@@ -79,11 +94,22 @@ const getNewToken = catchAsync(async (req: Request, res: Response) => {
   );
 
   const { accessToken, refreshToken: newRefreshToken, sessionToken } = result;
+
+  tokenUtils.setAccessTokenCookie(res, accessToken);
+  tokenUtils.setRefreshTokenCookie(res, newRefreshToken);
+  tokenUtils.setBetterAuthSessionCookie(res, sessionToken);
+
+  sendResponse(res, {
+    httpStatusCode: status.OK,
+    success: true,
+    message: "Token refreshed successfully",
+    data: { accessToken, refreshToken: newRefreshToken },
+  });
 });
 
 const changePassword = catchAsync(async (req: Request, res: Response) => {
   const payload = req.body;
-  const betterAuthSession = req.cookies["better-auth-session-token"];
+  const betterAuthSession = req.cookies["better-auth.session_token"];
 
   const result = await AuthService.changePassword(payload, betterAuthSession);
   const { accessToken, refreshToken, token } = result;
@@ -104,21 +130,7 @@ const changePassword = catchAsync(async (req: Request, res: Response) => {
 const logoutUser = catchAsync(async (req: Request, res: Response) => {
   const betterAuthSessionToken = req.cookies["better-auth.session_token"];
   const result = await AuthService.logoutUser(betterAuthSessionToken);
-  cookieUtils.clearCookie(res, "accessToken", {
-    httpOnly: true,
-    secure: true,
-    sameSite: "none",
-  });
-  cookieUtils.clearCookie(res, "refreshToken", {
-    httpOnly: true,
-    secure: true,
-    sameSite: "none",
-  });
-  cookieUtils.clearCookie(res, "better-auth.session_token", {
-    httpOnly: true,
-    secure: true,
-    sameSite: "none",
-  });
+  tokenUtils.clearAuthCookies(res);
 
   sendResponse(res, {
     httpStatusCode: status.OK,
@@ -130,7 +142,11 @@ const logoutUser = catchAsync(async (req: Request, res: Response) => {
 
 const verifyEmail = catchAsync(async (req: Request, res: Response) => {
   const { email, otp } = req.body;
-  const result = await AuthService.verifyEmail(email, otp);
+  await AuthService.verifyEmail(email, otp);
+
+  // Verification does not sign the user in; they must use the login page.
+  tokenUtils.clearAuthCookies(res);
+
   sendResponse(res, {
     httpStatusCode: status.OK,
     success: true,

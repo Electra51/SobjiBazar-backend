@@ -6,6 +6,8 @@ import { envVars } from "../config/env";
 import { sendEmail } from "../utils/email";
 import { prisma } from "./prisma";
 
+const isProduction = envVars.NODE_ENV === "production";
+
 export const auth = betterAuth({
   baseURL: envVars.BETTER_AUTH_URL,
   secret: envVars.BETTER_AUTH_SECRET,
@@ -34,7 +36,9 @@ export const auth = betterAuth({
   emailVerification: {
     sendOnSignUp: true,
     sendOnSignIn: true,
-    autoSignInAfterVerification: true,
+    // Registration must not create a session; the user has to sign in
+    // explicitly after verifying their email.
+    autoSignInAfterVerification: false,
   },
 
   user: {
@@ -129,20 +133,20 @@ export const auth = betterAuth({
   ],
 
   advanced: {
-    useSecureCookies: false,
+    useSecureCookies: isProduction,
     cookies: {
       state: {
         attributes: {
-          sameSite: "none",
-          secure: true,
+          sameSite: isProduction ? "none" : "lax",
+          secure: isProduction,
           httpOnly: true,
           path: "/",
         },
       },
       sessionToken: {
         attributes: {
-          sameSite: "none",
-          secure: true,
+          sameSite: isProduction ? "none" : "lax",
+          secure: isProduction,
           httpOnly: true,
           path: "/",
         },

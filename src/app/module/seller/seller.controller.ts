@@ -2,10 +2,133 @@ import { Request, Response } from "express";
 import status from "http-status";
 import { catchAsync } from "../../shared/catchAsync";
 import { sendResponse } from "../../shared/sendResponse";
+import {
+  applySellerSchema,
+  listSellerApplicationsSchema,
+  rejectSellerApplicationSchema,
+  updateSellerProfileSchema,
+} from "./seller.interface";
 import { SellerService } from "./seller.service";
+
+const applyForSeller = catchAsync(async (req: Request, res: Response) => {
+  const payload = applySellerSchema.parse(req.body);
+  const result = await SellerService.applyForSeller(req.user.userId, payload);
+
+  sendResponse(res, {
+    httpStatusCode: status.CREATED,
+    success: true,
+    message: "Seller application submitted successfully",
+    data: result,
+  });
+});
+
+const getMySellerApplication = catchAsync(
+  async (req: Request, res: Response) => {
+    const result = await SellerService.getMySellerApplication(req.user.userId);
+
+    sendResponse(res, {
+      httpStatusCode: status.OK,
+      success: true,
+      message: result
+        ? "Seller application fetched successfully"
+        : "No seller application found",
+      data: result,
+    });
+  },
+);
+
+const getMySellerProfile = catchAsync(async (req: Request, res: Response) => {
+  const result = await SellerService.getMySellerProfile(req.user.userId);
+
+  sendResponse(res, {
+    httpStatusCode: status.OK,
+    success: true,
+    message: "Seller profile fetched successfully",
+    data: result,
+  });
+});
+
+const updateMySellerProfile = catchAsync(
+  async (req: Request, res: Response) => {
+    const payload = updateSellerProfileSchema.parse(req.body);
+    const result = await SellerService.updateMySellerProfile(
+      req.user.userId,
+      payload,
+    );
+
+    sendResponse(res, {
+      httpStatusCode: status.OK,
+      success: true,
+      message: "Seller profile updated successfully",
+      data: result,
+    });
+  },
+);
+
+const getAllSellerApplications = catchAsync(
+  async (req: Request, res: Response) => {
+    const query = listSellerApplicationsSchema.parse(req.query);
+    const result = await SellerService.getAllSellerApplications(query);
+
+    sendResponse(res, {
+      httpStatusCode: status.OK,
+      success: true,
+      message: "Seller applications fetched successfully",
+      data: result,
+    });
+  },
+);
+
+const approveSellerApplication = catchAsync(
+  async (req: Request, res: Response) => {
+    const { id } = req.params;
+    const result = await SellerService.approveSellerApplication(
+      id as string,
+      req.user.userId,
+    );
+
+    sendResponse(res, {
+      httpStatusCode: status.OK,
+      success: true,
+      message: "Seller application approved successfully",
+      data: result,
+    });
+  },
+);
+
+const rejectSellerApplication = catchAsync(
+  async (req: Request, res: Response) => {
+    const { id } = req.params;
+    const { adminNote } = rejectSellerApplicationSchema.parse(req.body);
+    const result = await SellerService.rejectSellerApplication(
+      id as string,
+      req.user.userId,
+      adminNote,
+    );
+
+    sendResponse(res, {
+      httpStatusCode: status.OK,
+      success: true,
+      message: "Seller application rejected successfully",
+      data: result,
+    });
+  },
+);
 
 const getAllSeller = catchAsync(async (req: Request, res: Response) => {
   const result = await SellerService.getAllSeller();
+
+  sendResponse(res, {
+    httpStatusCode: status.OK,
+    success: true,
+    message: "Sellers fetched successfully",
+    data: result,
+  });
+});
+
+const getSellerById = catchAsync(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const result = await SellerService.getSellerById(id as string);
 
   sendResponse(res, {
     httpStatusCode: status.OK,
@@ -15,28 +138,16 @@ const getAllSeller = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
-const getSellerById = catchAsync(async (req: Request, res: Response) => {
-  const { id } = req.params;
-  const seller = await SellerService.getSellerById(id as string);
-
-  sendResponse(res, {
-    httpStatusCode: status.OK,
-    success: true,
-    message: "Seller fetched successfully",
-    data: seller,
-  });
-});
-
 const updateSeller = catchAsync(async (req: Request, res: Response) => {
   const { id } = req.params;
   const payload = req.body;
-  const updatedSeller = await SellerService.updateSeller(id as string, payload);
+  const result = await SellerService.updateSeller(id as string, payload);
 
   sendResponse(res, {
     httpStatusCode: status.OK,
     success: true,
     message: "Seller updated successfully",
-    data: updatedSeller,
+    data: result,
   });
 });
 
@@ -53,6 +164,13 @@ const deleteSeller = catchAsync(async (req: Request, res: Response) => {
 });
 
 export const SellerController = {
+  applyForSeller,
+  getMySellerApplication,
+  getMySellerProfile,
+  updateMySellerProfile,
+  getAllSellerApplications,
+  approveSellerApplication,
+  rejectSellerApplication,
   getAllSeller,
   getSellerById,
   updateSeller,

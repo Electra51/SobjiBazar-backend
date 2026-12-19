@@ -41,6 +41,12 @@ const registerUser = async (payload: IRegisterPatientPayload) => {
       return customerTx;
     });
 
+    // Email/password registration never signs the user in. No JWT or session
+    // is issued until the email is verified and the user signs in explicitly.
+    if (!data.user.emailVerified) {
+      return { user: data.user, customer };
+    }
+
     const accessToken = tokenUtils.getAccessToken({
       userId: data.user.id,
       role: data.user.role,
@@ -93,11 +99,11 @@ const loginUser = async (payload: ILoginUserPayload) => {
     throw new Error("User login failed");
   }
 
-  if (data.user.status === UserStatus.BLOCKED) {
-    throw new Error("User is blocked. Please contact support.");
+  if (data.user.status === UserStatus.SUSPENDED) {
+    throw new Error("User is suspended. Please contact support.");
   }
 
-  if (data.user.status === UserStatus.DELETED) {
+  if (data.user.isDeleted) {
     throw new Error("User account has been deleted.");
   }
 
@@ -141,7 +147,6 @@ const getMe = async (user: IRequestUser) => {
     include: {
       customer: true,
       seller: true,
-      admin: true,
     },
   });
   if (!isUserExists) {
@@ -178,15 +183,17 @@ const getNewToken = async (refreshToken: string, sessionToken: string) => {
     userId: data.userId,
     role: data.role,
     name: data.name,
+    email: data.email,
     status: data.status,
     isDeleted: data.isDeleted,
     emailVerified: data.emailVerified,
   });
 
   const newRefreshToken = tokenUtils.getRefreshToken({
-    userId: data.id,
+    userId: data.userId,
     role: data.role,
     name: data.name,
+    email: data.email,
     status: data.status,
     isDeleted: data.isDeleted,
     emailVerified: data.emailVerified,
@@ -298,7 +305,7 @@ const forgetPassword = async (email: string) => {
     throw new Error("Email not verified");
   }
 
-  if (isUserExist.isDeleted || isUserExist.status === UserStatus.DELETED) {
+  if (isUserExist.isDeleted || isUserExist.status === UserStatus.SUSPENDED) {
     throw new Error("User not found");
   }
 
@@ -328,7 +335,7 @@ const resetPassword = async (
     throw new Error("Email not verified");
   }
 
-  if (isUserExist.isDeleted || isUserExist.status === UserStatus.DELETED) {
+  if (isUserExist.isDeleted || isUserExist.status === UserStatus.SUSPENDED) {
     throw new Error("User not found");
   }
 
@@ -380,12 +387,16 @@ const googleLoginSuccess = async (session: Record<string, any>) => {
     userId: session.user.id,
     role: session.user.role,
     name: session.user.name,
+    email: session.user.email,
+    emailVerified: true,
   });
 
   const refreshToken = tokenUtils.getRefreshToken({
     userId: session.user.id,
     role: session.user.role,
     name: session.user.name,
+    email: session.user.email,
+    emailVerified: true,
   });
 
   return {

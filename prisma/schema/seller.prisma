@@ -1,26 +1,62 @@
-model Seller {  
-    id        String   @id @default(uuid(7))
-    name      String
-    email     String   @unique
-    contactNumber     String?
-    profilePhoto String?
-    address   String?
-    isDeleted Boolean  @default(false)
-    deletedAt DateTime?
-    registrationNumber String?
-    gender Gender?
-    averageRating Float? @default(0.0)
-    createdAt DateTime @default(now())
-    updatedAt DateTime @updatedAt
-    
-    //relations
-    
-    userId String? @unique
-    user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
-    
-    @@index([email], name:"seller_email_index")
-    @@index([isDeleted], name:"seller_is_deleted_index")
-    @@map("seller")
-    }       
+model Seller {
+  id                 String    @id @default(uuid(7))
+  name               String
+  slug               String?   @unique
+  email              String    @unique
+  description        String?   @db.Text
+  contactNumber      String?
+  profilePhoto       String?
+  logo               String?
+  banner             String?
+  address            String?
+  isActive           Boolean   @default(true)
+  vacationMode       Boolean   @default(false)
+  minOrderAmount     Float     @default(0)
+  commissionRate     Float     @default(10)
+  isDeleted          Boolean   @default(false)
+  deletedAt          DateTime?
+  registrationNumber String?
+  gender             Gender?
+  averageRating      Float?    @default(0.0)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
 
- 
+  //relations
+
+  userId String? @unique
+  user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+  products     Product[]
+  sellerOrders SellerOrder[]
+
+  @@index([email], name: "seller_email_index")
+  @@index([isDeleted], name: "seller_is_deleted_index")
+  @@map("seller")
+}
+
+model SellerApplication {
+  id                 String            @id @default(uuid(7))
+  storeName          String
+  description        String?           @db.Text
+  contactNumber      String
+  address            String
+  registrationNumber String?
+  nidNumber          String?
+  status             ApplicationStatus @default(PENDING)
+  adminNote          String?
+  reviewedAt         DateTime?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  //relations
+
+  userId String
+  user   User   @relation("SellerApplicationOwner", fields: [userId], references: [id], onDelete: Cascade)
+
+  reviewedById String?
+  reviewedBy   User?   @relation("SellerApplicationReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([status])
+  @@map("seller_application")
+}

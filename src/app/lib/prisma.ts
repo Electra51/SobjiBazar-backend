@@ -6,6 +6,12 @@ import { envVars } from "../config/env";
 const connectionString = envVars.DATABASE_URL;
 
 const adapter = new PrismaPg({ connectionString });
-const prisma = new PrismaClient({ adapter });
+const prisma = new PrismaClient({
+  adapter,
+  transactionOptions: {
+    maxWait: 10_000,
+    timeout: 30_000,
+  },
+});
 
 export { prisma };

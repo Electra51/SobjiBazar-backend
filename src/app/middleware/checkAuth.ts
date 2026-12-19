@@ -1,7 +1,9 @@
 import { NextFunction, Request, Response } from "express";
+import status from "http-status";
 import { Role, UserStatus } from "../../generated/prisma/enums";
 import { envVars } from "../config/env";
 import { prisma } from "../lib/prisma";
+import { AppError } from "../shared/AppError";
 import { cookieUtils } from "../utils/cookie";
 import { jwtUtils } from "../utils/jwt";
 
@@ -9,14 +11,12 @@ export const checkAuth =
   (...authRoles: Role[]) =>
   async (req: Request, res: Response, next: NextFunction) => {
     try {
-      //session token verification
+      // 1) Better Auth session token verification
       const sessionToken = cookieUtils.getCookie(
         req,
-        "better-auth_session_token",
+        "better-auth.session_token",
       );
-      if (!sessionToken) {
-        throw new Error("Unauthorized access! No session token provided.");
-      }
+
       if (sessionToken) {
         const sessionExists = await prisma.session.findFirst({
           where: {
@@ -44,21 +44,25 @@ export const checkAuth =
             res.setHeader("X-Session-Refresh", "true");
             res.setHeader("X-Session-Expires-At", expiresAt.toISOString());
             res.setHeader("X-Time-Remaining", timeRemaining.toString());
+          }
 
-            console.log("session expiring soon !!");
+          if (user.status === UserStatus.SUSPENDED || user.isDeleted) {
+            throw new AppError(
+              status.FORBIDDEN,
+              "Unauthorized access! User is not active",
+            );
           }
-          if (
-            user.status === UserStatus.BLOCKED ||
-            user.status === UserStatus.DELETED
-          ) {
-            throw new Error("Unauthorized access! User is not active");
-          }
-          if (user.isDeleted) {
-            throw new Error("Unauthorized access! User is deleted");
+
+          if (!user.emailVerified) {
+            throw new AppError(
+              status.FORBIDDEN,
+              "Please verify your email address before continuing",
+            );
           }
 
           if (authRoles.length > 0 && !authRoles.includes(user.role)) {
-            throw new Error(
+            throw new AppError(
+              status.FORBIDDEN,
               "Forbidden access! You do not have permission to access this resource",
             );
           }
@@ -73,27 +77,58 @@ export const checkAuth =
         }
       }
 
-      //access token verification
+      // 2) Fallback: JWT access token
       const accessToken = cookieUtils.getCookie(req, "accessToken");
       if (!accessToken) {
-        throw new Error("Unauthorized access! No access token provided.");
+        throw new AppError(
+          status.UNAUTHORIZED,
+          "Unauthorized access! No valid session or access token provided.",
+        );
       }
 
       const verifiedToken = jwtUtils.verifyToken(
         accessToken,
         envVars.ACCESS_TOKEN_SECRET,
       );
-      if (!verifiedToken.success) {
-        throw new Error("Unauthorized access! Invalid access token.");
+
+      if (!verifiedToken.success || !verifiedToken.data) {
+        throw new AppError(
+          status.UNAUTHORIZED,
+          "Unauthorized access! Invalid access token.",
+        );
       }
-      if (verifiedToken.data!.role !== "ADMIN") {
-        throw new Error(
+
+      const payload = verifiedToken.data;
+
+      if (payload.isDeleted || payload.status === UserStatus.SUSPENDED) {
+        throw new AppError(
+          status.FORBIDDEN,
+          "Unauthorized access! User is not active",
+        );
+      }
+
+      if (payload.emailVerified === false) {
+        throw new AppError(
+          status.FORBIDDEN,
+          "Please verify your email address before continuing",
+        );
+      }
+
+      if (authRoles.length > 0 && !authRoles.includes(payload.role as Role)) {
+        throw new AppError(
+          status.FORBIDDEN,
           "Forbidden access! You do not have permission to access this resource",
         );
       }
 
-      next();
-    } catch (error: any) {
+      req.user = {
+        userId: payload.userId as string,
+        role: payload.role as Role,
+        email: payload.email as string,
+      };
+
+      return next();
+    } catch (error) {
       next(error);
     }
   };

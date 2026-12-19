@@ -6,6 +6,6 @@ export interface TErrorSources {
 export interface TErrorResponse {
   success: boolean;
   message: string;
-  error?: string;
+  error?: unknown;
   errorSource?: TErrorSources[];
 }

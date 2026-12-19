@@ -17,7 +17,7 @@ interface SendEmailOptions {
   to: string;
   subject: string;
   templateName: string;
-  templateData: Record<string, any>;
+  templateData: Record<string, unknown>;
   attachments?: {
     filename: string;
     content: Buffer | string;
@@ -41,8 +41,8 @@ export const sendEmail = async ({
     //ejs file html render
     const html = await ejs.renderFile(templatePath, templateData);
 
-    const info = await transporter.sendMail({
-      from: envVars.EMAIL_SENDER.SMTP_FORM,
+    await transporter.sendMail({
+      from: envVars.EMAIL_SENDER.SMTP_FROM,
       to: to,
       subject: subject,
       html: html,
@@ -52,7 +52,10 @@ export const sendEmail = async ({
         contentType: attachment.contentType,
       })),
     });
-  } catch (error: any) {
-    console.log("Email Sending Error", error.message);
+  } catch (error) {
+    console.log(
+      "Email Sending Error",
+      error instanceof Error ? error.message : error,
+    );
   }
 };

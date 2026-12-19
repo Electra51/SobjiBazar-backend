@@ -40,8 +40,8 @@ export const uploadFileToCloudinary = async (
       .upload_stream(
         {
           resource_type: "auto",
-          public_id: `ph-healthcare/${folder}/${uniqueName}`,
-          folder: `ph-healthcare/${folder}`,
+          public_id: `sobji-bazar/${folder}/${uniqueName}`,
+          folder: `sobji-bazar/${folder}`,
         },
         (error, result) => {
           if (error) {
@@ -71,7 +71,7 @@ export const deleteFileFromCloudinary = async (url: string) => {
     }
   } catch (error) {
     console.error("Error deleting file from Cloudinary:", error);
-    throw new Error("Failed to delete file from Cloudinary");
+    throw new Error("Failed to delete file from Cloudinary", { cause: error });
   }
 };
 
