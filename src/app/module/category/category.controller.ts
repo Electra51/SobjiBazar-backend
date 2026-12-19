@@ -2,9 +2,11 @@ import { Request, Response } from "express";
 import status from "http-status";
 import { catchAsync } from "../../shared/catchAsync";
 import { sendResponse } from "../../shared/sendResponse";
+import { AppError } from "../../shared/AppError";
 import {
   createCategorySchema,
   listCategoriesSchema,
+  topCategoriesSchema,
   updateCategorySchema,
 } from "./category.interface";
 import { CategoryService } from "./category.service";
@@ -39,6 +41,7 @@ const listAllCategoriesForAdmin = catchAsync(
     const result = await CategoryService.listCategories({
       ...query,
       includeInactive: true,
+      forAdmin: true,
     });
 
     sendResponse(res, {
@@ -49,6 +52,34 @@ const listAllCategoriesForAdmin = catchAsync(
     });
   },
 );
+
+const getTopCategories = catchAsync(async (req: Request, res: Response) => {
+  const { limit } = topCategoriesSchema.parse(req.query);
+  const result = await CategoryService.getTopCategories(limit);
+
+  sendResponse(res, {
+    httpStatusCode: status.OK,
+    success: true,
+    message: "Top categories fetched successfully",
+    data: result,
+  });
+});
+
+const uploadCategoryImage = catchAsync(async (req: Request, res: Response) => {
+  if (!req.file) {
+    throw new AppError(400, "Category image is required");
+  }
+
+  sendResponse(res, {
+    httpStatusCode: status.CREATED,
+    success: true,
+    message: "Image uploaded successfully",
+    data: {
+      url: req.file.path,
+      publicId: req.file.filename,
+    },
+  });
+});
 
 const getCategoryBySlug = catchAsync(async (req: Request, res: Response) => {
   const { slug } = req.params;
@@ -91,6 +122,8 @@ export const CategoryController = {
   createCategory,
   listCategories,
   listAllCategoriesForAdmin,
+  getTopCategories,
+  uploadCategoryImage,
   getCategoryBySlug,
   updateCategory,
   deleteCategory,

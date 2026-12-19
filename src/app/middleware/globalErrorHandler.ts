@@ -11,6 +11,14 @@ const isPrismaError = (err: unknown): err is { code: string } =>
   "code" in err &&
   typeof (err as { code: unknown }).code === "string";
 
+const isHttpStatusError = (
+  err: unknown,
+): err is { statusCode: number; message?: string } =>
+  typeof err === "object" &&
+  err !== null &&
+  "statusCode" in err &&
+  typeof (err as { statusCode: unknown }).statusCode === "number";
+
 export const globalErrorHandler = (
   err: unknown,
   req: Request,
@@ -18,10 +26,6 @@ export const globalErrorHandler = (
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   next: NextFunction,
 ) => {
-  if (envVars.NODE_ENV === "development") {
-    console.error("Error from global error handler: ", err);
-  }
-
   const errorSource: TErrorSources[] = [];
   let statusCode: number = status.INTERNAL_SERVER_ERROR;
   let message = "Internal Server Error";
@@ -39,6 +43,9 @@ export const globalErrorHandler = (
   } else if (err instanceof AppError) {
     statusCode = err.statusCode;
     message = err.message;
+  } else if (isHttpStatusError(err)) {
+    statusCode = err.statusCode;
+    message = err.message || "Request failed";
   } else if (isPrismaError(err)) {
     if (err.code === "P2002") {
       statusCode = status.CONFLICT;
@@ -52,6 +59,13 @@ export const globalErrorHandler = (
     }
   } else if (envVars.NODE_ENV === "development" && err instanceof Error) {
     message = err.message;
+  }
+
+  // 4xx responses are expected client errors (missing session, validation,
+  // not found, etc.) and should not clutter the server logs. Only unexpected
+  // server errors are logged.
+  if (envVars.NODE_ENV === "development" && statusCode >= 500) {
+    console.error("Error from global error handler: ", err);
   }
 
   const errorResponse: TErrorResponse = {

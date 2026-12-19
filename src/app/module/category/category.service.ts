@@ -1,3 +1,6 @@
+import { Prisma } from "../../../generated/prisma/client";
+import { ProductStatus } from "../../../generated/prisma/enums";
+import { deleteFileFromCloudinary } from "../../config/cloudinary.config";
 import { prisma } from "../../lib/prisma";
 import { AppError } from "../../shared/AppError";
 import { createUniqueSlug } from "../../utils/slug";
@@ -5,6 +8,23 @@ import {
   ICreateCategoryPayload,
   IUpdateCategoryPayload,
 } from "./category.interface";
+
+const adminProductWhere: Prisma.ProductWhereInput = {
+  isDeleted: false,
+};
+
+const publicProductWhere: Prisma.ProductWhereInput = {
+  isDeleted: false,
+  isActive: true,
+  status: ProductStatus.APPROVED,
+};
+
+const mapCategory = <T extends { _count: { products: number } }>(
+  category: T,
+) => {
+  const { _count, ...rest } = category;
+  return { ...rest, quantity: _count.products };
+};
 
 const createCategory = async (payload: ICreateCategoryPayload) => {
   const nameTaken = await prisma.category.findUnique({
@@ -32,7 +52,7 @@ const createCategory = async (payload: ICreateCategoryPayload) => {
     return Boolean(existing);
   });
 
-  return prisma.category.create({
+  const category = await prisma.category.create({
     data: {
       name: payload.name,
       slug,
@@ -44,19 +64,35 @@ const createCategory = async (payload: ICreateCategoryPayload) => {
       isActive: payload.isActive ?? true,
     },
   });
+
+  return { ...category, quantity: 0 };
 };
 
 const listCategories = async (options: {
   tree?: boolean;
   includeInactive?: boolean;
+  forAdmin?: boolean;
 }) => {
-  const categories = await prisma.category.findMany({
+  const productWhere = options.forAdmin
+    ? adminProductWhere
+    : publicProductWhere;
+
+  const rows = await prisma.category.findMany({
     where: {
       isDeleted: false,
       ...(options.includeInactive ? {} : { isActive: true }),
     },
+    include: {
+      _count: {
+        select: {
+          products: { where: productWhere },
+        },
+      },
+    },
     orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
   });
+
+  const categories = rows.map(mapCategory);
 
   if (!options.tree) {
     return categories;
@@ -88,6 +124,23 @@ const listCategories = async (options: {
   return roots;
 };
 
+const getTopCategories = async (limit: number) => {
+  const categories = await listCategories({ forAdmin: false });
+
+  if (!Array.isArray(categories)) {
+    return [];
+  }
+
+  return [...categories]
+    .sort(
+      (first, second) =>
+        second.quantity - first.quantity ||
+        first.sortOrder - second.sortOrder ||
+        first.name.localeCompare(second.name),
+    )
+    .slice(0, limit);
+};
+
 const getCategoryBySlug = async (slug: string) => {
   const category = await prisma.category.findFirst({
     where: {
@@ -100,6 +153,11 @@ const getCategoryBySlug = async (slug: string) => {
         where: { isDeleted: false, isActive: true },
         orderBy: { sortOrder: "asc" },
       },
+      _count: {
+        select: {
+          products: { where: publicProductWhere },
+        },
+      },
     },
   });
 
@@ -107,17 +165,28 @@ const getCategoryBySlug = async (slug: string) => {
     throw new AppError(404, "Category not found");
   }
 
-  return category;
+  const { _count, ...rest } = category;
+
+  return { ...rest, quantity: _count.products };
 };
 
 const getCategoryById = async (id: string) => {
-  const category = await prisma.category.findUnique({ where: { id } });
+  const category = await prisma.category.findUnique({
+    where: { id },
+    include: {
+      _count: {
+        select: {
+          products: { where: adminProductWhere },
+        },
+      },
+    },
+  });
 
   if (!category || category.isDeleted) {
     throw new AppError(404, "Category not found");
   }
 
-  return category;
+  return mapCategory(category);
 };
 
 const updateCategory = async (id: string, payload: IUpdateCategoryPayload) => {
@@ -151,10 +220,32 @@ const updateCategory = async (id: string, payload: IUpdateCategoryPayload) => {
     }
   }
 
-  return prisma.category.update({
+  const updated = await prisma.category.update({
     where: { id },
     data: payload,
+    include: {
+      _count: {
+        select: {
+          products: { where: adminProductWhere },
+        },
+      },
+    },
   });
+
+  // If the image was replaced or cleared, remove the old file from Cloudinary.
+  if (
+    payload.image !== undefined &&
+    category.image &&
+    payload.image !== category.image
+  ) {
+    try {
+      await deleteFileFromCloudinary(category.image);
+    } catch (error) {
+      console.error("Failed to delete category image from Cloudinary", error);
+    }
+  }
+
+  return mapCategory(updated);
 };
 
 const deleteCategory = async (id: string) => {
@@ -191,12 +282,21 @@ const deleteCategory = async (id: string) => {
     });
   });
 
+  if (category.image) {
+    try {
+      await deleteFileFromCloudinary(category.image);
+    } catch (error) {
+      console.error("Failed to delete category image from Cloudinary", error);
+    }
+  }
+
   return { message: "Category deleted successfully" };
 };
 
 export const CategoryService = {
   createCategory,
   listCategories,
+  getTopCategories,
   getCategoryBySlug,
   getCategoryById,
   updateCategory,

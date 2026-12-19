@@ -53,6 +53,13 @@ export const checkAuth =
             );
           }
 
+          if (!user.emailVerified) {
+            throw new AppError(
+              status.FORBIDDEN,
+              "Please verify your email address before continuing",
+            );
+          }
+
           if (authRoles.length > 0 && !authRoles.includes(user.role)) {
             throw new AppError(
               status.FORBIDDEN,
@@ -97,6 +104,13 @@ export const checkAuth =
         throw new AppError(
           status.FORBIDDEN,
           "Unauthorized access! User is not active",
+        );
+      }
+
+      if (payload.emailVerified === false) {
+        throw new AppError(
+          status.FORBIDDEN,
+          "Please verify your email address before continuing",
         );
       }
 

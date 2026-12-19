@@ -41,6 +41,12 @@ const registerUser = async (payload: IRegisterPatientPayload) => {
       return customerTx;
     });
 
+    // Email/password registration never signs the user in. No JWT or session
+    // is issued until the email is verified and the user signs in explicitly.
+    if (!data.user.emailVerified) {
+      return { user: data.user, customer };
+    }
+
     const accessToken = tokenUtils.getAccessToken({
       userId: data.user.id,
       role: data.user.role,
@@ -381,12 +387,16 @@ const googleLoginSuccess = async (session: Record<string, any>) => {
     userId: session.user.id,
     role: session.user.role,
     name: session.user.name,
+    email: session.user.email,
+    emailVerified: true,
   });
 
   const refreshToken = tokenUtils.getRefreshToken({
     userId: session.user.id,
     role: session.user.role,
     name: session.user.name,
+    email: session.user.email,
+    emailVerified: true,
   });
 
   return {
