@@ -16,6 +16,7 @@ const adminProductWhere: Prisma.ProductWhereInput = {
 const publicProductWhere: Prisma.ProductWhereInput = {
   isDeleted: false,
   isActive: true,
+  isHiddenByAdmin: false,
   status: ProductStatus.APPROVED,
 };
 

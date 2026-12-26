@@ -58,9 +58,108 @@ const seedAdmin = async () => {
   console.log("Change the default admin password after first login.");
 };
 
-seedAdmin()
+const seedBanners = async () => {
+  const existingCount = await prisma.banner.count();
+
+  if (existingCount > 0) {
+    console.log(`Banners already exist (${existingCount}). Skipping banner seed.`);
+    return;
+  }
+
+  await prisma.banner.createMany({
+    data: [
+      {
+        type: "HERO_SLIDE",
+        theme: "dark",
+        badge: "Farm Fresh Daily",
+        title: "Farm Fresh",
+        subtitle: "Handpicked Every Day",
+        image: "/images/shop1.jpg",
+        href: "/shop",
+        ctaLabel: "Shop Now",
+        priceLabel: "Starting from",
+        price: null,
+        sortOrder: 0,
+        isActive: true,
+      },
+      {
+        type: "HERO_SLIDE",
+        theme: "light",
+        badge: "100% Farm Fresh Food",
+        title: "Fresh Organic",
+        subtitle: "Food For All",
+        image: "/images/6029674.jpg",
+        href: "/shop",
+        ctaLabel: "Shop Now",
+        priceLabel: "Starting from",
+        price: null,
+        sortOrder: 1,
+        isActive: true,
+      },
+      {
+        type: "HERO_SLIDE",
+        theme: "light",
+        badge: "100% Organic & Fresh",
+        title: "Healthy Living",
+        subtitle: "Everything You Need",
+        image: "/images/contact2.jpg",
+        href: "/shop",
+        ctaLabel: "Shop Now",
+        priceLabel: "Starting from",
+        price: null,
+        sortOrder: 2,
+        isActive: true,
+      },
+      {
+        type: "PROMO_CARD",
+        theme: "light",
+        description: "100% Organic & Fresh",
+        title: "Fresh Farm Vegetables",
+        image: "/images/shop1.jpg",
+        href: "/category/vegetables",
+        ctaLabel: "Shop Now",
+        priceLabel: "From",
+        price: null,
+        sortOrder: 0,
+        isActive: true,
+      },
+      {
+        type: "PROMO_CARD",
+        theme: "green",
+        title: "Daily Grocery",
+        subtitle: "Everything You Need",
+        image: "/images/shop.jpg",
+        href: "/shop",
+        ctaLabel: "Shop Now",
+        sortOrder: 1,
+        isActive: true,
+      },
+      {
+        type: "PROMO_CARD",
+        theme: "pink",
+        title: "Seasonal Fruits",
+        subtitle: "All Fresh & Organic",
+        discountText: "15% OFF",
+        image: "/images/contact2.jpg",
+        href: "/category/fruits",
+        ctaLabel: "Shop Now",
+        sortOrder: 2,
+        isActive: true,
+      },
+    ],
+  });
+
+  console.log("Default homepage banners seeded.");
+};
+
+const runSeed = async () => {
+  await seedAdmin();
+  await seedBanners();
+};
+
+runSeed()
   .catch((error) => {
-    console.error("Admin seed failed:", error);
+    console.error("Seed failed:", error);
     process.exitCode = 1;
   })
   .finally(async () => {

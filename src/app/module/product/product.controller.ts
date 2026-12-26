@@ -9,6 +9,8 @@ import {
   listMyProductsSchema,
   listProductsSchema,
   rejectProductSchema,
+  setProductFeaturedSchema,
+  setProductVisibilitySchema,
   updateProductSchema,
   updateProductStockSchema,
 } from "./product.interface";
@@ -22,7 +24,7 @@ const createProduct = catchAsync(async (req: Request, res: Response) => {
     httpStatusCode: status.CREATED,
     success: true,
     message:
-      "Product created successfully. It will be visible after admin approval.",
+      "Product published successfully",
     data: result,
   });
 });
@@ -82,7 +84,7 @@ const updateProduct = catchAsync(async (req: Request, res: Response) => {
   sendResponse(res, {
     httpStatusCode: status.OK,
     success: true,
-    message: "Product updated successfully. It will be reviewed again.",
+    message: "Product updated successfully",
     data: result,
   });
 });
@@ -163,6 +165,39 @@ const rejectProduct = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const setProductFeatured = catchAsync(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const { isFeatured } = setProductFeaturedSchema.parse(req.body);
+  const result = await ProductService.setProductFeatured(
+    id as string,
+    isFeatured,
+  );
+
+  sendResponse(res, {
+    httpStatusCode: status.OK,
+    success: true,
+    message: isFeatured
+      ? "Product marked as featured"
+      : "Product removed from featured",
+    data: result,
+  });
+});
+
+const setProductVisibility = catchAsync(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const { hidden } = setProductVisibilitySchema.parse(req.body);
+  const result = await ProductService.setProductVisibility(id as string, hidden);
+
+  sendResponse(res, {
+    httpStatusCode: status.OK,
+    success: true,
+    message: hidden
+      ? "Product hidden from the storefront"
+      : "Product visible on the storefront",
+    data: result,
+  });
+});
+
 const getPublicProducts = catchAsync(async (req: Request, res: Response) => {
   const query = listProductsSchema.parse(req.query);
   const result = await ProductService.getPublicProducts(query);
@@ -191,6 +226,17 @@ const getPublicProductBySlug = catchAsync(
   },
 );
 
+const getLowestPrice = catchAsync(async (req: Request, res: Response) => {
+  const result = await ProductService.getLowestPrice();
+
+  sendResponse(res, {
+    httpStatusCode: status.OK,
+    success: true,
+    message: "Lowest price fetched successfully",
+    data: result,
+  });
+});
+
 export const ProductController = {
   createProduct,
   uploadProductImage,
@@ -202,6 +248,9 @@ export const ProductController = {
   getAdminProducts,
   approveProduct,
   rejectProduct,
+  setProductFeatured,
+  setProductVisibility,
   getPublicProducts,
   getPublicProductBySlug,
+  getLowestPrice,
 };

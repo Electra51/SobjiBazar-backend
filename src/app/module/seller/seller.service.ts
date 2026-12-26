@@ -4,15 +4,49 @@ import {
   Role,
   UserStatus,
 } from "../../../generated/prisma/enums";
+import { auth } from "../../lib/auth";
 import { prisma } from "../../lib/prisma";
 import { AppError } from "../../shared/AppError";
-import { createNotifications } from "../notification/notification.service";
 import {
+  createNotifications,
+  sendNotificationEmail,
+} from "../notification/notification.service";
+import {
+  IApplySellerAsGuestPayload,
   IApplySellerPayload,
   IListSellerApplicationsQuery,
   IUpdateSellerPayload,
   IUpdateSellerProfilePayload,
 } from "./seller.interface";
+
+const storeCategorySelect = {
+  select: { id: true, name: true, slug: true },
+} as const;
+
+const notifyAdminsOfNewApplication = async (
+  storeName: string,
+  applicantName: string,
+  applicationId: string,
+) => {
+  try {
+    const admins = await prisma.user.findMany({
+      where: { role: Role.ADMIN, status: UserStatus.ACTIVE, isDeleted: false },
+      select: { id: true },
+    });
+
+    await createNotifications(
+      admins.map((admin) => ({
+        userId: admin.id,
+        type: NotificationType.SELLER_APPLICATION,
+        title: "New seller application",
+        message: `${applicantName} applied to open "${storeName}".`,
+        data: { applicationId },
+      })),
+    );
+  } catch (error) {
+    console.error("Seller application admin notification failed", error);
+  }
+};
 
 const getMySellerProfile = async (userId: string) => {
   const seller = await prisma.seller.findUnique({
@@ -67,18 +101,140 @@ const applyForSeller = async (userId: string, payload: IApplySellerPayload) => {
     throw new AppError(409, "You already have a pending seller application");
   }
 
-  return prisma.sellerApplication.create({
+  const application = await prisma.sellerApplication.create({
     data: {
       userId,
       ...payload,
     },
+    include: {
+      storeCategory: storeCategorySelect,
+    },
   });
+
+  await notifyAdminsOfNewApplication(
+    application.storeName,
+    user.name,
+    application.id,
+  );
+
+  return application;
+};
+
+const applyForSellerAsGuest = async (
+  payload: IApplySellerAsGuestPayload,
+) => {
+  const email = payload.email.trim().toLowerCase();
+
+  const existingUser = await prisma.user.findUnique({
+    where: { email },
+    include: { seller: true },
+  });
+
+  if (existingUser) {
+    if (existingUser.role === Role.SELLER || existingUser.seller) {
+      throw new AppError(
+        409,
+        "An account with this email is already a seller. Please sign in.",
+      );
+    }
+
+    if (existingUser.role === Role.ADMIN) {
+      throw new AppError(
+        409,
+        "An admin account with this email already exists. Please sign in.",
+      );
+    }
+
+    const pendingApplication = await prisma.sellerApplication.findFirst({
+      where: {
+        userId: existingUser.id,
+        status: ApplicationStatus.PENDING,
+      },
+    });
+
+    if (pendingApplication) {
+      throw new AppError(
+        409,
+        "You already have a pending seller application. Please sign in to check its status.",
+      );
+    }
+
+    throw new AppError(
+      409,
+      "An account with this email already exists. Please sign in to apply.",
+    );
+  }
+
+  const signUpResult = await auth.api.signUpEmail({
+    body: {
+      name: payload.name,
+      email,
+      password: payload.password,
+    },
+  });
+
+  if (!signUpResult?.user?.id) {
+    throw new AppError(500, "Could not create your account");
+  }
+
+  try {
+    const result = await prisma.$transaction(
+      async (tx) => {
+        const customer = await tx.customer.create({
+          data: {
+            userId: signUpResult.user.id,
+            name: payload.name,
+            email,
+            contactNumber: payload.contactNumber,
+          },
+        });
+
+        const application = await tx.sellerApplication.create({
+          data: {
+            userId: signUpResult.user.id,
+            storeName: payload.storeName,
+            description: payload.description,
+            logo: payload.logo,
+            contactNumber: payload.contactNumber,
+            address: payload.address,
+            registrationNumber: payload.registrationNumber,
+            nidNumber: payload.nidNumber,
+          },
+        });
+
+        return { customer, application };
+      },
+      { timeout: 30_000 },
+    );
+
+    return {
+      application: result.application,
+      account: {
+        id: signUpResult.user.id,
+        name: payload.name,
+        email,
+      },
+    };
+  } catch (error) {
+    console.error("Guest seller application failed", error);
+
+    try {
+      await prisma.user.delete({ where: { id: signUpResult.user.id } });
+    } catch (cleanupError) {
+      console.error("Failed to roll back guest seller account", cleanupError);
+    }
+
+    throw error;
+  }
 };
 
 const getMySellerApplication = async (userId: string) => {
   return prisma.sellerApplication.findFirst({
     where: { userId },
     orderBy: { createdAt: "desc" },
+    include: {
+      storeCategory: storeCategorySelect,
+    },
   });
 };
 
@@ -95,6 +251,7 @@ const getAllSellerApplications = async (
     prisma.sellerApplication.findMany({
       where,
       include: {
+        storeCategory: storeCategorySelect,
         user: {
           select: {
             id: true,
@@ -128,6 +285,9 @@ const approveSellerApplication = async (
   applicationId: string,
   adminId: string,
 ) => {
+  let applicantEmail: string | null = null;
+  let applicantEmailVerified = true;
+
   const result = await prisma.$transaction(async (tx) => {
     const application = await tx.sellerApplication.findUnique({
       where: { id: applicationId },
@@ -157,6 +317,9 @@ const approveSellerApplication = async (
       throw new AppError(409, "Seller profile already exists for this user");
     }
 
+    applicantEmail = application.user.email;
+    applicantEmailVerified = application.user.emailVerified;
+
     const emailTaken = await tx.seller.findUnique({
       where: { email: application.user.email },
     });
@@ -171,6 +334,7 @@ const approveSellerApplication = async (
         name: application.storeName,
         email: application.user.email,
         description: application.description,
+        logo: application.logo,
         contactNumber: application.contactNumber,
         address: application.address,
         registrationNumber: application.registrationNumber,
@@ -194,16 +358,43 @@ const approveSellerApplication = async (
     return { application: reviewedApplication, seller };
   }, { timeout: 20000 });
 
+  // Guest applicants have not verified their email yet. Send the verification
+  // OTP only now that an admin has accepted the application.
+  if (applicantEmail && !applicantEmailVerified) {
+    try {
+      await auth.api.sendVerificationOTP({
+        body: {
+          email: applicantEmail,
+          type: "email-verification",
+        },
+      });
+    } catch (error) {
+      console.error("Failed to send seller approval verification OTP", error);
+    }
+  }
+
   try {
+    const approvalMessage = applicantEmailVerified
+      ? `Your store "${result.seller.name}" is now active. Sign in to access your seller dashboard.`
+      : `Your store "${result.seller.name}" is approved. Check your email for a verification OTP, verify it, then sign in to access your seller dashboard.`;
+
     await createNotifications([
       {
         userId: result.application.userId,
         type: NotificationType.SELLER_APPLICATION,
         title: "Seller application approved",
-        message: `Your store "${result.seller.name}" is now active.`,
+        message: approvalMessage,
         data: { applicationId, sellerId: result.seller.id },
       },
     ]);
+
+    if (applicantEmail) {
+      sendNotificationEmail(
+        applicantEmail,
+        "Seller application approved",
+        approvalMessage,
+      );
+    }
   } catch (error) {
     console.error("Seller approval notification failed", error);
   }
@@ -216,9 +407,12 @@ const rejectSellerApplication = async (
   adminId: string,
   adminNote?: string,
 ) => {
+  let applicantEmail: string | null = null;
+
   const result = await prisma.$transaction(async (tx) => {
     const application = await tx.sellerApplication.findUnique({
       where: { id: applicationId },
+      include: { user: { select: { email: true } } },
     });
 
     if (!application) {
@@ -232,6 +426,8 @@ const rejectSellerApplication = async (
       );
     }
 
+    applicantEmail = application.user.email;
+
     return tx.sellerApplication.update({
       where: { id: applicationId },
       data: {
@@ -244,17 +440,27 @@ const rejectSellerApplication = async (
   }, { timeout: 20000 });
 
   try {
+    const rejectionMessage = adminNote
+      ? `Your seller application was rejected: ${adminNote}`
+      : "Your seller application was rejected.";
+
     await createNotifications([
       {
         userId: result.userId,
         type: NotificationType.SELLER_APPLICATION,
         title: "Seller application rejected",
-        message: adminNote
-          ? `Your seller application was rejected: ${adminNote}`
-          : "Your seller application was rejected.",
+        message: rejectionMessage,
         data: { applicationId },
       },
     ]);
+
+    if (applicantEmail) {
+      sendNotificationEmail(
+        applicantEmail,
+        "Seller application rejected",
+        rejectionMessage,
+      );
+    }
   } catch (error) {
     console.error("Seller rejection notification failed", error);
   }
@@ -358,6 +564,7 @@ const deleteSeller = async (id: string) => {
 export const SellerService = {
   getMySellerProfile,
   applyForSeller,
+  applyForSellerAsGuest,
   getMySellerApplication,
   getAllSellerApplications,
   approveSellerApplication,

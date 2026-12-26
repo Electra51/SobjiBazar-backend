@@ -79,9 +79,11 @@ model OrderItem {
   productName  String
   variantLabel String?
   unit         ProductUnit
-  unitPrice    Float
-  quantity     Int
-  totalPrice   Float
+  unitPrice      Float
+  originalPrice  Float?
+  discountAmount Float    @default(0)
+  quantity       Int
+  totalPrice     Float
 
   createdAt DateTime @default(now())
 

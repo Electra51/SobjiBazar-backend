@@ -1,9 +1,13 @@
 import { Router } from "express";
 import { Role } from "../../../generated/prisma/enums";
+import { multerUpload } from "../../config/multer.config";
 import { checkAuth } from "../../middleware/checkAuth";
 import { SellerController } from "./seller.controller";
 
 const router = Router();
+
+// Guest visitor -> seller application (creates a customer account)
+router.post("/apply-guest", SellerController.applyForSellerAsGuest);
 
 // Customer -> seller application
 router.post(
@@ -15,6 +19,12 @@ router.get(
   "/application",
   checkAuth(Role.CUSTOMER, Role.SELLER),
   SellerController.getMySellerApplication,
+);
+router.post(
+  "/application/upload-logo",
+  checkAuth(Role.CUSTOMER),
+  multerUpload.single("image"),
+  SellerController.uploadApplicationLogo,
 );
 
 // Seller dashboard

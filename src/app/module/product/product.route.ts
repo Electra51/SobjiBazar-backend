@@ -48,8 +48,19 @@ router.patch(
   checkAuth(Role.ADMIN),
   ProductController.rejectProduct,
 );
+router.patch(
+  "/admin/:id/featured",
+  checkAuth(Role.ADMIN),
+  ProductController.setProductFeatured,
+);
+router.patch(
+  "/admin/:id/visibility",
+  checkAuth(Role.ADMIN),
+  ProductController.setProductVisibility,
+);
 
 // Public
+router.get("/lowest-price", ProductController.getLowestPrice);
 router.get("/", ProductController.getPublicProducts);
 router.get("/:slug", ProductController.getPublicProductBySlug);
 

@@ -19,6 +19,7 @@ model Category {
   children Category[] @relation("CategoryTree")
 
   products Product[]
+  sellerApplications SellerApplication[] @relation("SellerApplicationCategory")
 
   @@index([parentId])
   @@index([isDeleted])

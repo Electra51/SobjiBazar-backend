@@ -1,8 +1,10 @@
 import { Request, Response } from "express";
 import status from "http-status";
+import { AppError } from "../../shared/AppError";
 import { catchAsync } from "../../shared/catchAsync";
 import { sendResponse } from "../../shared/sendResponse";
 import {
+  applySellerAsGuestSchema,
   applySellerSchema,
   listSellerApplicationsSchema,
   rejectSellerApplicationSchema,
@@ -21,6 +23,39 @@ const applyForSeller = catchAsync(async (req: Request, res: Response) => {
     data: result,
   });
 });
+
+const applyForSellerAsGuest = catchAsync(
+  async (req: Request, res: Response) => {
+    const payload = applySellerAsGuestSchema.parse(req.body);
+    const result = await SellerService.applyForSellerAsGuest(payload);
+
+    sendResponse(res, {
+      httpStatusCode: status.CREATED,
+      success: true,
+      message:
+        "Seller application submitted. Check your email to verify your account.",
+      data: result,
+    });
+  },
+);
+
+const uploadApplicationLogo = catchAsync(
+  async (req: Request, res: Response) => {
+    if (!req.file) {
+      throw new AppError(400, "Store logo image is required");
+    }
+
+    sendResponse(res, {
+      httpStatusCode: status.CREATED,
+      success: true,
+      message: "Logo uploaded successfully",
+      data: {
+        url: req.file.path,
+        publicId: req.file.filename,
+      },
+    });
+  },
+);
 
 const getMySellerApplication = catchAsync(
   async (req: Request, res: Response) => {
@@ -165,6 +200,8 @@ const deleteSeller = catchAsync(async (req: Request, res: Response) => {
 
 export const SellerController = {
   applyForSeller,
+  applyForSellerAsGuest,
+  uploadApplicationLogo,
   getMySellerApplication,
   getMySellerProfile,
   updateMySellerProfile,
