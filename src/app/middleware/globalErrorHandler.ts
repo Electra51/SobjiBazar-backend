@@ -1,9 +1,9 @@
 import { NextFunction, Request, Response } from "express";
 import status from "http-status";
 import z from "zod";
-import { envVars } from "../config/env";
-import { TErrorResponse, TErrorSources } from "../interfaces/error.interface";
-import { AppError } from "../shared/AppError";
+import { envVars } from "../config/env.js";
+import { TErrorResponse, TErrorSources } from "../interfaces/error.interface.js";
+import { AppError } from "../shared/AppError.js";
 
 const isPrismaError = (err: unknown): err is { code: string } =>
   typeof err === "object" &&

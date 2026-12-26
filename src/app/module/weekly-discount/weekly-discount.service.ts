@@ -1,29 +1,29 @@
-import { Prisma } from "../../../generated/prisma/client";
+import { Prisma } from "../../../generated/prisma/client.js";
 import {
   DiscountType,
   NotificationType,
   OfferStatus,
   ProductStatus,
-} from "../../../generated/prisma/enums";
-import { prisma } from "../../lib/prisma";
-import { AppError } from "../../shared/AppError";
+} from "../../../generated/prisma/enums.js";
+import { prisma } from "../../lib/prisma.js";
+import { AppError } from "../../shared/AppError.js";
 import {
   createNotifications,
   sendNotificationEmail,
-} from "../notification/notification.service";
+} from "../notification/notification.service.js";
 import {
   ICreateWeeklyDiscountPayload,
   IListAdminWeeklyDiscountsQuery,
   IListMyWeeklyDiscountsQuery,
   IListPublicWeeklyDiscountsQuery,
   IUpdateWeeklyDiscountPayload,
-} from "./weekly-discount.interface";
+} from "./weekly-discount.interface.js";
 import {
   activeOfferWhere,
   applyOfferToPrice,
   pickActiveOffer,
   round2,
-} from "./weekly-discount.utils";
+} from "./weekly-discount.utils.js";
 
 const publicProductWhere: Prisma.ProductWhereInput = {
   isDeleted: false,

@@ -1,15 +1,15 @@
-import { Prisma } from "../../../generated/prisma/client";
+import { Prisma } from "../../../generated/prisma/client.js";
 import {
   ApplicationStatus,
   ProductStatus,
   UserStatus,
-} from "../../../generated/prisma/enums";
-import { prisma } from "../../lib/prisma";
-import { AppError } from "../../shared/AppError";
+} from "../../../generated/prisma/enums.js";
+import { prisma } from "../../lib/prisma.js";
+import { AppError } from "../../shared/AppError.js";
 import {
   IListUsersQuery,
   IUpdateUserStatusPayload,
-} from "./admin.interface";
+} from "./admin.interface.js";
 
 const userSelect = {
   id: true,

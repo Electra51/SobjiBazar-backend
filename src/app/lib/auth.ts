@@ -1,10 +1,10 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { bearer, emailOTP } from "better-auth/plugins";
-import { Role, UserStatus } from "../../generated/prisma/enums";
-import { envVars } from "../config/env";
-import { sendEmail } from "../utils/email";
-import { prisma } from "./prisma";
+import { Role, UserStatus } from "../../generated/prisma/enums.js";
+import { envVars } from "../config/env.js";
+import { sendEmail } from "../utils/email.js";
+import { prisma } from "./prisma.js";
 
 const isProduction = envVars.NODE_ENV === "production";
 

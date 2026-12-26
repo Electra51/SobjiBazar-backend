@@ -2,10 +2,10 @@
   "name": "sobjibazar-backend",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "dist/src/server.js",
   "scripts": {
     "start": "node dist/src/server.js",
-    "build": "prisma generate --config prisma7.config.ts && tsc",
+    "build": "prisma generate --config prisma7.config.ts && tsc && mkdir -p dist/src/app/templates && cp src/app/templates/*.ejs dist/src/app/templates/",
     "dev": "tsx watch src/server.ts",
     "lint": "eslint ./src",
     "migrate": "prisma migrate dev",

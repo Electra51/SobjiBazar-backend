@@ -1,10 +1,10 @@
-import { prisma } from "../../lib/prisma";
-import { AppError } from "../../shared/AppError";
-import { getOrCreateCustomer } from "../../shared/customer";
+import { prisma } from "../../lib/prisma.js";
+import { AppError } from "../../shared/AppError.js";
+import { getOrCreateCustomer } from "../../shared/customer.js";
 import {
   ICreateAddressPayload,
   IUpdateAddressPayload,
-} from "./address.interface";
+} from "./address.interface.js";
 
 const listAddresses = async (userId: string) => {
   const customer = await getOrCreateCustomer(userId);

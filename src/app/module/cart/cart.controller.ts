@@ -1,13 +1,13 @@
 import { Request, Response } from "express";
 import status from "http-status";
-import { catchAsync } from "../../shared/catchAsync";
-import { sendResponse } from "../../shared/sendResponse";
+import { catchAsync } from "../../shared/catchAsync.js";
+import { sendResponse } from "../../shared/sendResponse.js";
 import {
   addCartItemSchema,
   cartItemsSchema,
   updateCartItemSchema,
-} from "./cart.interface";
-import { CartService } from "./cart.service";
+} from "./cart.interface.js";
+import { CartService } from "./cart.service.js";
 
 const getCart = catchAsync(async (req: Request, res: Response) => {
   const result = await CartService.getCart(req.user.userId);

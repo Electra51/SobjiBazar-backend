@@ -1,11 +1,11 @@
 import { NextFunction, Request, Response } from "express";
 import status from "http-status";
-import { Role, UserStatus } from "../../generated/prisma/enums";
-import { envVars } from "../config/env";
-import { prisma } from "../lib/prisma";
-import { AppError } from "../shared/AppError";
-import { cookieUtils } from "../utils/cookie";
-import { jwtUtils } from "../utils/jwt";
+import { Role, UserStatus } from "../../generated/prisma/enums.js";
+import { envVars } from "../config/env.js";
+import { prisma } from "../lib/prisma.js";
+import { AppError } from "../shared/AppError.js";
+import { cookieUtils } from "../utils/cookie.js";
+import { jwtUtils } from "../utils/jwt.js";
 
 export const checkAuth =
   (...authRoles: Role[]) =>

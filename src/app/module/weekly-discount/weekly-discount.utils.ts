@@ -1,7 +1,7 @@
 import {
   DiscountType,
   OfferStatus,
-} from "../../../generated/prisma/enums";
+} from "../../../generated/prisma/enums.js";
 
 export const round2 = (value: number) => Math.round(value * 100) / 100;
 

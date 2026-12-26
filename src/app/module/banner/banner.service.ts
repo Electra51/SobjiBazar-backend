@@ -1,12 +1,12 @@
-import { Prisma } from "../../../generated/prisma/client";
-import { deleteFileFromCloudinary } from "../../config/cloudinary.config";
-import { prisma } from "../../lib/prisma";
-import { AppError } from "../../shared/AppError";
+import { Prisma } from "../../../generated/prisma/client.js";
+import { deleteFileFromCloudinary } from "../../config/cloudinary.config.js";
+import { prisma } from "../../lib/prisma.js";
+import { AppError } from "../../shared/AppError.js";
 import {
   ICreateBannerPayload,
   IListAdminBannersQuery,
   IUpdateBannerPayload,
-} from "./banner.interface";
+} from "./banner.interface.js";
 
 const isCloudinaryUrl = (url?: string | null) =>
   Boolean(url && url.includes("res.cloudinary.com"));

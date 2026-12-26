@@ -1,8 +1,8 @@
 import { Router } from "express";
-import { Role } from "../../../generated/prisma/enums";
-import { multerUpload } from "../../config/multer.config";
-import { checkAuth } from "../../middleware/checkAuth";
-import { BannerController } from "./banner.controller";
+import { Role } from "../../../generated/prisma/enums.js";
+import { multerUpload } from "../../config/multer.config.js";
+import { checkAuth } from "../../middleware/checkAuth.js";
+import { BannerController } from "./banner.controller.js";
 
 const router = Router();
 

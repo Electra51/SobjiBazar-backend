@@ -1,17 +1,17 @@
-import { Prisma } from "../../../generated/prisma/client";
-import { OfferStatus } from "../../../generated/prisma/enums";
-import { prisma } from "../../lib/prisma";
-import { AppError } from "../../shared/AppError";
-import { getOrCreateCustomer } from "../../shared/customer";
+import { Prisma } from "../../../generated/prisma/client.js";
+import { OfferStatus } from "../../../generated/prisma/enums.js";
+import { prisma } from "../../lib/prisma.js";
+import { AppError } from "../../shared/AppError.js";
+import { getOrCreateCustomer } from "../../shared/customer.js";
 import {
   applyOfferToPrice,
   pickActiveOffer,
-} from "../weekly-discount/weekly-discount.utils";
+} from "../weekly-discount/weekly-discount.utils.js";
 import {
   IAddCartItemPayload,
   ICartItemsPayload,
   IUpdateCartItemPayload,
-} from "./cart.interface";
+} from "./cart.interface.js";
 
 const DELIVERY_FEE = 50;
 const FREE_DELIVERY_THRESHOLD = 1000;

@@ -1,17 +1,17 @@
 import { JwtPayload } from "jsonwebtoken";
-import { UserStatus } from "../../../generated/prisma/enums";
-import { envVars } from "../../config/env";
-import { IRequestUser } from "../../interfaces/requestUser.interface";
-import { AppError } from "../../shared/AppError";
-import { auth } from "../../lib/auth";
-import { prisma } from "../../lib/prisma";
-import { jwtUtils } from "../../utils/jwt";
-import { tokenUtils } from "../../utils/token";
+import { UserStatus } from "../../../generated/prisma/enums.js";
+import { envVars } from "../../config/env.js";
+import { IRequestUser } from "../../interfaces/requestUser.interface.js";
+import { AppError } from "../../shared/AppError.js";
+import { auth } from "../../lib/auth.js";
+import { prisma } from "../../lib/prisma.js";
+import { jwtUtils } from "../../utils/jwt.js";
+import { tokenUtils } from "../../utils/token.js";
 import {
   IChangePasswordPayload,
   ILoginUserPayload,
   IRegisterPatientPayload,
-} from "./auth.interface";
+} from "./auth.interface.js";
 
 const registerUser = async (payload: IRegisterPatientPayload) => {
   const { name, email, password } = payload;

@@ -1,12 +1,12 @@
 import { Request, Response } from "express";
 import status from "http-status";
-import { catchAsync } from "../../shared/catchAsync";
-import { sendResponse } from "../../shared/sendResponse";
+import { catchAsync } from "../../shared/catchAsync.js";
+import { sendResponse } from "../../shared/sendResponse.js";
 import {
   listUsersSchema,
   updateUserStatusSchema,
-} from "./admin.interface";
-import { AdminService } from "./admin.service";
+} from "./admin.interface.js";
+import { AdminService } from "./admin.service.js";
 
 const getDashboard = catchAsync(async (req: Request, res: Response) => {
   const result = await AdminService.getDashboardStats();
