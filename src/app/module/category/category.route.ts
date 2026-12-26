@@ -1,16 +1,12 @@
 import { Router } from "express";
-import { Role } from "../../../generated/prisma/enums";
-import { multerUpload } from "../../config/multer.config";
-import { checkAuth } from "../../middleware/checkAuth";
-import { CategoryController } from "./category.controller";
+import { Role } from "../../../generated/prisma/enums.js";
+import { multerUpload } from "../../config/multer.config.js";
+import { checkAuth } from "../../middleware/checkAuth.js";
+import { CategoryController } from "./category.controller.js";
 
 const router = Router();
 
-router.post(
-  "/",
-  checkAuth(Role.ADMIN),
-  CategoryController.createCategory,
-);
+router.post("/", checkAuth(Role.ADMIN), CategoryController.createCategory);
 router.post(
   "/upload-image",
   checkAuth(Role.ADMIN),

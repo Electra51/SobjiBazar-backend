@@ -1,18 +1,18 @@
-import { Prisma } from "../../../generated/prisma/client";
+import { Prisma } from "../../../generated/prisma/client.js";
 import {
   NotificationType,
   SellerOrderStatus,
-} from "../../../generated/prisma/enums";
-import { prisma } from "../../lib/prisma";
-import { AppError } from "../../shared/AppError";
-import { getOrCreateCustomer } from "../../shared/customer";
+} from "../../../generated/prisma/enums.js";
+import { prisma } from "../../lib/prisma.js";
+import { AppError } from "../../shared/AppError.js";
+import { getOrCreateCustomer } from "../../shared/customer.js";
+import { createNotifications } from "../notification/notification.service.js";
 import {
   ICreateReviewPayload,
   IListAdminReviewsQuery,
   IListReviewsQuery,
   IUpdateReviewPayload,
-} from "./review.interface";
-import { createNotifications } from "../notification/notification.service";
+} from "./review.interface.js";
 
 const reviewInclude = {
   customer: { select: { id: true, name: true, profilePhoto: true } },
@@ -44,10 +44,7 @@ const getSellerForUser = async (userId: string) => {
   return seller;
 };
 
-const createReview = async (
-  userId: string,
-  payload: ICreateReviewPayload,
-) => {
+const createReview = async (userId: string, payload: ICreateReviewPayload) => {
   const customer = await getOrCreateCustomer(userId);
 
   const orderItem = await prisma.orderItem.findUnique({
@@ -171,7 +168,7 @@ const getProductReviews = async (
   ]);
 
   const counts = new Map(
-    grouped.map((entry) => [entry.rating, entry._count._all]),
+    grouped.map((entry: any) => [entry.rating, entry._count._all]),
   );
 
   return {
@@ -255,10 +252,7 @@ const deleteMyReview = async (userId: string, reviewId: string) => {
   return { message: "Review deleted successfully" };
 };
 
-const getSellerReviews = async (
-  userId: string,
-  query: IListReviewsQuery,
-) => {
+const getSellerReviews = async (userId: string, query: IListReviewsQuery) => {
   const seller = await getSellerForUser(userId);
   const { page, limit } = query;
 
@@ -356,10 +350,7 @@ const getAllReviews = async (query: IListAdminReviewsQuery) => {
   };
 };
 
-const setReviewVisibility = async (
-  reviewId: string,
-  isVisible: boolean,
-) => {
+const setReviewVisibility = async (reviewId: string, isVisible: boolean) => {
   const review = await prisma.review.findUnique({
     where: { id: reviewId },
     include: { product: { select: { sellerId: true } } },

@@ -1,13 +1,13 @@
-import { Prisma } from "../../../generated/prisma/client";
-import { ProductStatus } from "../../../generated/prisma/enums";
-import { deleteFileFromCloudinary } from "../../config/cloudinary.config";
-import { prisma } from "../../lib/prisma";
-import { AppError } from "../../shared/AppError";
-import { createUniqueSlug } from "../../utils/slug";
+import { Prisma } from "../../../generated/prisma/client.js";
+import { ProductStatus } from "../../../generated/prisma/enums.js";
+import { deleteFileFromCloudinary } from "../../config/cloudinary.config.js";
+import { prisma } from "../../lib/prisma.js";
+import { AppError } from "../../shared/AppError.js";
+import { createUniqueSlug } from "../../utils/slug.js";
 import {
   ICreateCategoryPayload,
   IUpdateCategoryPayload,
-} from "./category.interface";
+} from "./category.interface.js";
 
 const adminProductWhere: Prisma.ProductWhereInput = {
   isDeleted: false,

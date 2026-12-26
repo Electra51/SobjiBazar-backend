@@ -1,15 +1,15 @@
 import { Request, Response } from "express";
 import status from "http-status";
-import { catchAsync } from "../../shared/catchAsync";
-import { sendResponse } from "../../shared/sendResponse";
-import { AppError } from "../../shared/AppError";
+import { AppError } from "../../shared/AppError.js";
+import { catchAsync } from "../../shared/catchAsync.js";
+import { sendResponse } from "../../shared/sendResponse.js";
 import {
   createCategorySchema,
   listCategoriesSchema,
   topCategoriesSchema,
   updateCategorySchema,
-} from "./category.interface";
-import { CategoryService } from "./category.service";
+} from "./category.interface.js";
+import { CategoryService } from "./category.service.js";
 
 const createCategory = catchAsync(async (req: Request, res: Response) => {
   const payload = createCategorySchema.parse(req.body);

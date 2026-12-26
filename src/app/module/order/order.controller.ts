@@ -1,15 +1,15 @@
 import { Request, Response } from "express";
 import status from "http-status";
-import { catchAsync } from "../../shared/catchAsync";
-import { sendResponse } from "../../shared/sendResponse";
+import { catchAsync } from "../../shared/catchAsync.js";
+import { sendResponse } from "../../shared/sendResponse.js";
 import {
   listAdminOrdersSchema,
   listOrdersSchema,
   listSellerOrdersSchema,
   placeOrderSchema,
   updateSellerOrderStatusSchema,
-} from "./order.interface";
-import { OrderService } from "./order.service";
+} from "./order.interface.js";
+import { OrderService } from "./order.service.js";
 
 const placeOrder = catchAsync(async (req: Request, res: Response) => {
   const payload = placeOrderSchema.parse(req.body);
@@ -67,10 +67,7 @@ const cancelMyOrder = catchAsync(async (req: Request, res: Response) => {
 
 const getSellerOrders = catchAsync(async (req: Request, res: Response) => {
   const query = listSellerOrdersSchema.parse(req.query);
-  const result = await OrderService.getSellerOrders(
-    req.user.userId,
-    query,
-  );
+  const result = await OrderService.getSellerOrders(req.user.userId, query);
 
   sendResponse(res, {
     httpStatusCode: status.OK,
@@ -80,22 +77,20 @@ const getSellerOrders = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
-const getSellerOrderById = catchAsync(
-  async (req: Request, res: Response) => {
-    const { id } = req.params;
-    const result = await OrderService.getSellerOrderById(
-      req.user.userId,
-      id as string,
-    );
+const getSellerOrderById = catchAsync(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const result = await OrderService.getSellerOrderById(
+    req.user.userId,
+    id as string,
+  );
 
-    sendResponse(res, {
-      httpStatusCode: status.OK,
-      success: true,
-      message: "Seller order fetched successfully",
-      data: result,
-    });
-  },
-);
+  sendResponse(res, {
+    httpStatusCode: status.OK,
+    success: true,
+    message: "Seller order fetched successfully",
+    data: result,
+  });
+});
 
 const updateSellerOrderStatus = catchAsync(
   async (req: Request, res: Response) => {
@@ -128,19 +123,17 @@ const getAdminOrders = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
-const getAdminOrderById = catchAsync(
-  async (req: Request, res: Response) => {
-    const { id } = req.params;
-    const result = await OrderService.getAdminOrderById(id as string);
+const getAdminOrderById = catchAsync(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const result = await OrderService.getAdminOrderById(id as string);
 
-    sendResponse(res, {
-      httpStatusCode: status.OK,
-      success: true,
-      message: "Order fetched successfully",
-      data: result,
-    });
-  },
-);
+  sendResponse(res, {
+    httpStatusCode: status.OK,
+    success: true,
+    message: "Order fetched successfully",
+    data: result,
+  });
+});
 
 export const OrderController = {
   placeOrder,

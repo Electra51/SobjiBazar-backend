@@ -1,7 +1,7 @@
 import { Router } from "express";
-import { Role } from "../../../generated/prisma/enums";
-import { checkAuth } from "../../middleware/checkAuth";
-import { OrderController } from "./order.controller";
+import { Role } from "../../../generated/prisma/enums.js";
+import { checkAuth } from "../../middleware/checkAuth.js";
+import { OrderController } from "./order.controller.js";
 
 const router = Router();
 
@@ -23,11 +23,7 @@ router.patch(
 );
 
 // Seller order management (declared before /:id)
-router.get(
-  "/seller",
-  checkAuth(Role.SELLER),
-  OrderController.getSellerOrders,
-);
+router.get("/seller", checkAuth(Role.SELLER), OrderController.getSellerOrders);
 router.get(
   "/seller/:id",
   checkAuth(Role.SELLER),

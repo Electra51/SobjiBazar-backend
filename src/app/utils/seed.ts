@@ -1,7 +1,7 @@
 import "dotenv/config";
-import { Role, UserStatus } from "../../generated/prisma/enums";
-import { auth } from "../lib/auth";
-import { prisma } from "../lib/prisma";
+import { Role, UserStatus } from "../../generated/prisma/enums.js";
+import { auth } from "../lib/auth.js";
+import { prisma } from "../lib/prisma.js";
 
 const ADMIN_NAME = process.env.ADMIN_NAME ?? "Sobji Bazar Admin";
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL ?? "admin@sobjibazar.com";
@@ -62,7 +62,9 @@ const seedBanners = async () => {
   const existingCount = await prisma.banner.count();
 
   if (existingCount > 0) {
-    console.log(`Banners already exist (${existingCount}). Skipping banner seed.`);
+    console.log(
+      `Banners already exist (${existingCount}). Skipping banner seed.`,
+    );
     return;
   }
 

@@ -1,13 +1,13 @@
 import { Request, Response } from "express";
 import status from "http-status";
-import { catchAsync } from "../../shared/catchAsync";
-import { sendResponse } from "../../shared/sendResponse";
+import { catchAsync } from "../../shared/catchAsync.js";
+import { sendResponse } from "../../shared/sendResponse.js";
 import {
   createDeliverySlotSchema,
   listDeliverySlotsSchema,
   updateDeliverySlotSchema,
-} from "./delivery-slot.interface";
-import { DeliverySlotService } from "./delivery-slot.service";
+} from "./delivery-slot.interface.js";
+import { DeliverySlotService } from "./delivery-slot.service.js";
 
 const listSlots = catchAsync(async (req: Request, res: Response) => {
   const query = listDeliverySlotsSchema.parse(req.query);
@@ -21,22 +21,20 @@ const listSlots = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
-const listAllSlotsForAdmin = catchAsync(
-  async (req: Request, res: Response) => {
-    const query = listDeliverySlotsSchema.parse(req.query);
-    const result = await DeliverySlotService.listSlots({
-      ...query,
-      includeInactive: true,
-    });
+const listAllSlotsForAdmin = catchAsync(async (req: Request, res: Response) => {
+  const query = listDeliverySlotsSchema.parse(req.query);
+  const result = await DeliverySlotService.listSlots({
+    ...query,
+    includeInactive: true,
+  });
 
-    sendResponse(res, {
-      httpStatusCode: status.OK,
-      success: true,
-      message: "Delivery slots fetched successfully",
-      data: result,
-    });
-  },
-);
+  sendResponse(res, {
+    httpStatusCode: status.OK,
+    success: true,
+    message: "Delivery slots fetched successfully",
+    data: result,
+  });
+});
 
 const createSlot = catchAsync(async (req: Request, res: Response) => {
   const payload = createDeliverySlotSchema.parse(req.body);
@@ -53,10 +51,7 @@ const createSlot = catchAsync(async (req: Request, res: Response) => {
 const updateSlot = catchAsync(async (req: Request, res: Response) => {
   const { id } = req.params;
   const payload = updateDeliverySlotSchema.parse(req.body);
-  const result = await DeliverySlotService.updateSlot(
-    id as string,
-    payload,
-  );
+  const result = await DeliverySlotService.updateSlot(id as string, payload);
 
   sendResponse(res, {
     httpStatusCode: status.OK,

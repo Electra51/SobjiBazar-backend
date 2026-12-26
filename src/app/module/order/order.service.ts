@@ -1,28 +1,28 @@
-import { Prisma } from "../../../generated/prisma/client";
+import { Prisma } from "../../../generated/prisma/client.js";
 import {
   NotificationType,
   OrderStatus,
   SellerOrderStatus,
-} from "../../../generated/prisma/enums";
-import { prisma } from "../../lib/prisma";
-import { AppError } from "../../shared/AppError";
-import { getOrCreateCustomer } from "../../shared/customer";
-import { getCartForCustomer } from "../cart/cart.service";
-import {
-  applyOfferToPrice,
-  pickActiveOffer,
-} from "../weekly-discount/weekly-discount.utils";
+} from "../../../generated/prisma/enums.js";
+import { prisma } from "../../lib/prisma.js";
+import { AppError } from "../../shared/AppError.js";
+import { getOrCreateCustomer } from "../../shared/customer.js";
+import { getCartForCustomer } from "../cart/cart.service.js";
 import {
   createNotifications,
   sendNotificationEmail,
-} from "../notification/notification.service";
+} from "../notification/notification.service.js";
+import {
+  applyOfferToPrice,
+  pickActiveOffer,
+} from "../weekly-discount/weekly-discount.utils.js";
 import {
   IListAdminOrdersQuery,
   IListOrdersQuery,
   IListSellerOrdersQuery,
   IPlaceOrderPayload,
   IUpdateSellerOrderStatusPayload,
-} from "./order.interface";
+} from "./order.interface.js";
 
 const DELIVERY_FEE = 50;
 const FREE_DELIVERY_THRESHOLD = 1000;
@@ -222,10 +222,7 @@ const placeOrder = async (userId: string, payload: IPlaceOrderPayload) => {
       subtotal: number;
     }
   >();
-  const itemPricing = new Map<
-    string,
-    ReturnType<typeof applyOfferToPrice>
-  >();
+  const itemPricing = new Map<string, ReturnType<typeof applyOfferToPrice>>();
 
   for (const item of cart.items) {
     const product = item.variant.product;
@@ -247,10 +244,7 @@ const placeOrder = async (userId: string, payload: IPlaceOrderPayload) => {
     }
 
     if (category.isDeleted || !category.isActive) {
-      throw new AppError(
-        400,
-        `Category for ${product.name} is not available`,
-      );
+      throw new AppError(400, `Category for ${product.name} is not available`);
     }
 
     if (item.quantity > item.variant.stock) {
@@ -295,8 +289,7 @@ const placeOrder = async (userId: string, payload: IPlaceOrderPayload) => {
       return sum + (pricing?.discountAmount ?? 0) * item.quantity;
     }, 0),
   );
-  const deliveryFee =
-    subtotal >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE;
+  const deliveryFee = subtotal >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE;
   const total = round2(subtotal + deliveryFee);
   const orderNumber = generateOrderNumber();
 
@@ -390,9 +383,7 @@ const placeOrder = async (userId: string, payload: IPlaceOrderPayload) => {
                 subtotal: group.subtotal,
                 commissionRate: group.seller.commissionRate,
                 commissionAmount,
-                sellerEarning: round2(
-                  group.subtotal - commissionAmount,
-                ),
+                sellerEarning: round2(group.subtotal - commissionAmount),
                 status: SellerOrderStatus.PLACED,
                 items: {
                   create: group.items.map((item) => {
@@ -569,10 +560,7 @@ const cancelMyOrder = async (userId: string, orderId: string) => {
       (sellerOrder) => sellerOrder.status === SellerOrderStatus.DELIVERED,
     )
   ) {
-    throw new AppError(
-      409,
-      "Some items in this order are already delivered",
-    );
+    throw new AppError(409, "Some items in this order are already delivered");
   }
 
   const cancelledOrder = await prisma.$transaction(

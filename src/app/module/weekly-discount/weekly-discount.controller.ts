@@ -1,15 +1,15 @@
 import { Request, Response } from "express";
 import status from "http-status";
-import { catchAsync } from "../../shared/catchAsync";
-import { sendResponse } from "../../shared/sendResponse";
+import { catchAsync } from "../../shared/catchAsync.js";
+import { sendResponse } from "../../shared/sendResponse.js";
 import {
   createWeeklyDiscountSchema,
   listAdminWeeklyDiscountsSchema,
   listMyWeeklyDiscountsSchema,
   listPublicWeeklyDiscountsSchema,
   updateWeeklyDiscountSchema,
-} from "./weekly-discount.interface";
-import { WeeklyDiscountService } from "./weekly-discount.service";
+} from "./weekly-discount.interface.js";
+import { WeeklyDiscountService } from "./weekly-discount.service.js";
 
 const listPublicOffers = catchAsync(async (req: Request, res: Response) => {
   const query = listPublicWeeklyDiscountsSchema.parse(req.query);

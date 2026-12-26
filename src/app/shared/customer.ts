@@ -1,5 +1,5 @@
-import { prisma } from "../lib/prisma";
-import { AppError } from "./AppError";
+import { prisma } from "../lib/prisma.js";
+import { AppError } from "./AppError.js";
 
 export const getOrCreateCustomer = async (userId: string) => {
   const user = await prisma.user.findUnique({ where: { id: userId } });

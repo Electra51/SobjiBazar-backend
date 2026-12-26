@@ -1,8 +1,8 @@
 import { Router } from "express";
-import { Role } from "../../../generated/prisma/enums";
-import { multerUpload } from "../../config/multer.config";
-import { checkAuth } from "../../middleware/checkAuth";
-import { ProductController } from "./product.controller";
+import { Role } from "../../../generated/prisma/enums.js";
+import { multerUpload } from "../../config/multer.config.js";
+import { checkAuth } from "../../middleware/checkAuth.js";
+import { ProductController } from "./product.controller.js";
 
 const router = Router();
 
@@ -38,16 +38,6 @@ router.delete(
 
 // Admin: product review
 router.get("/admin", checkAuth(Role.ADMIN), ProductController.getAdminProducts);
-router.patch(
-  "/admin/:id/approve",
-  checkAuth(Role.ADMIN),
-  ProductController.approveProduct,
-);
-router.patch(
-  "/admin/:id/reject",
-  checkAuth(Role.ADMIN),
-  ProductController.rejectProduct,
-);
 router.patch(
   "/admin/:id/featured",
   checkAuth(Role.ADMIN),

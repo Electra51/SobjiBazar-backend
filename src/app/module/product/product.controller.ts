@@ -1,20 +1,19 @@
 import { Request, Response } from "express";
 import status from "http-status";
-import { AppError } from "../../shared/AppError";
-import { catchAsync } from "../../shared/catchAsync";
-import { sendResponse } from "../../shared/sendResponse";
+import { AppError } from "../../shared/AppError.js";
+import { catchAsync } from "../../shared/catchAsync.js";
+import { sendResponse } from "../../shared/sendResponse.js";
 import {
   createProductSchema,
   listAdminProductsSchema,
   listMyProductsSchema,
   listProductsSchema,
-  rejectProductSchema,
   setProductFeaturedSchema,
   setProductVisibilitySchema,
   updateProductSchema,
   updateProductStockSchema,
-} from "./product.interface";
-import { ProductService } from "./product.service";
+} from "./product.interface.js";
+import { ProductService } from "./product.service.js";
 
 const createProduct = catchAsync(async (req: Request, res: Response) => {
   const payload = createProductSchema.parse(req.body);
@@ -23,8 +22,7 @@ const createProduct = catchAsync(async (req: Request, res: Response) => {
   sendResponse(res, {
     httpStatusCode: status.CREATED,
     success: true,
-    message:
-      "Product published successfully",
+    message: "Product published successfully",
     data: result,
   });
 });
@@ -133,38 +131,6 @@ const getAdminProducts = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
-const approveProduct = catchAsync(async (req: Request, res: Response) => {
-  const { id } = req.params;
-  const result = await ProductService.approveProduct(
-    id as string,
-    req.user.userId,
-  );
-
-  sendResponse(res, {
-    httpStatusCode: status.OK,
-    success: true,
-    message: "Product approved successfully",
-    data: result,
-  });
-});
-
-const rejectProduct = catchAsync(async (req: Request, res: Response) => {
-  const { id } = req.params;
-  const { reason } = rejectProductSchema.parse(req.body);
-  const result = await ProductService.rejectProduct(
-    id as string,
-    req.user.userId,
-    reason,
-  );
-
-  sendResponse(res, {
-    httpStatusCode: status.OK,
-    success: true,
-    message: "Product rejected successfully",
-    data: result,
-  });
-});
-
 const setProductFeatured = catchAsync(async (req: Request, res: Response) => {
   const { id } = req.params;
   const { isFeatured } = setProductFeaturedSchema.parse(req.body);
@@ -186,7 +152,10 @@ const setProductFeatured = catchAsync(async (req: Request, res: Response) => {
 const setProductVisibility = catchAsync(async (req: Request, res: Response) => {
   const { id } = req.params;
   const { hidden } = setProductVisibilitySchema.parse(req.body);
-  const result = await ProductService.setProductVisibility(id as string, hidden);
+  const result = await ProductService.setProductVisibility(
+    id as string,
+    hidden,
+  );
 
   sendResponse(res, {
     httpStatusCode: status.OK,
@@ -213,9 +182,7 @@ const getPublicProducts = catchAsync(async (req: Request, res: Response) => {
 const getPublicProductBySlug = catchAsync(
   async (req: Request, res: Response) => {
     const { slug } = req.params;
-    const result = await ProductService.getPublicProductBySlug(
-      slug as string,
-    );
+    const result = await ProductService.getPublicProductBySlug(slug as string);
 
     sendResponse(res, {
       httpStatusCode: status.OK,
@@ -246,8 +213,6 @@ export const ProductController = {
   updateProductStock,
   deleteMyProduct,
   getAdminProducts,
-  approveProduct,
-  rejectProduct,
   setProductFeatured,
   setProductVisibility,
   getPublicProducts,

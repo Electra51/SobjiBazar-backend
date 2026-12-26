@@ -1,11 +1,11 @@
-import { OrderStatus } from "../../../generated/prisma/enums";
-import { prisma } from "../../lib/prisma";
-import { AppError } from "../../shared/AppError";
+import { OrderStatus } from "../../../generated/prisma/enums.js";
+import { prisma } from "../../lib/prisma.js";
+import { AppError } from "../../shared/AppError.js";
 import {
   ICreateDeliverySlotPayload,
   IListDeliverySlotsQuery,
   IUpdateDeliverySlotPayload,
-} from "./delivery-slot.interface";
+} from "./delivery-slot.interface.js";
 
 const parseDate = (date: string) => {
   const parsed = new Date(`${date}T00:00:00.000Z`);
@@ -81,10 +81,7 @@ const createSlot = async (payload: ICreateDeliverySlotPayload) => {
   });
 };
 
-const updateSlot = async (
-  id: string,
-  payload: IUpdateDeliverySlotPayload,
-) => {
+const updateSlot = async (id: string, payload: IUpdateDeliverySlotPayload) => {
   const slot = await prisma.deliverySlot.findUnique({ where: { id } });
 
   if (!slot) {

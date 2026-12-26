@@ -3,11 +3,11 @@ import cookieParser from "cookie-parser";
 import cors from "cors";
 import express, { Application, Request, Response } from "express";
 import path from "path";
-import { envVars } from "./app/config/env";
-import { auth } from "./app/lib/auth";
-import { globalErrorHandler } from "./app/middleware/globalErrorHandler";
-import { notFound } from "./app/middleware/notFound";
-import { IndexRoutes } from "./app/routes";
+import { envVars } from "./app/config/env.js";
+import { auth } from "./app/lib/auth.js";
+import { globalErrorHandler } from "./app/middleware/globalErrorHandler.js";
+import { notFound } from "./app/middleware/notFound.js";
+import { IndexRoutes } from "./app/routes/index.js";
 
 const app: Application = express();
 

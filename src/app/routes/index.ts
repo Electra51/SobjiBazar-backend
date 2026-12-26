@@ -1,17 +1,17 @@
 import { Router } from "express";
-import { AddressRoutes } from "../module/address/address.route";
-import { AdminRoutes } from "../module/admin/admin.route";
-import { AuthRoutes } from "../module/auth/auth.route";
-import { BannerRoutes } from "../module/banner/banner.route";
-import { CartRoutes } from "../module/cart/cart.route";
-import { CategoryRoutes } from "../module/category/category.route";
-import { DeliverySlotRoutes } from "../module/delivery-slot/delivery-slot.route";
-import { NotificationRoutes } from "../module/notification/notification.route";
-import { OrderRoutes } from "../module/order/order.route";
-import { ProductRoutes } from "../module/product/product.route";
-import { ReviewRoutes } from "../module/review/review.route";
-import { SellerRoutes } from "../module/seller/seller.route";
-import { WeeklyDiscountRoutes } from "../module/weekly-discount/weekly-discount.route";
+import { AddressRoutes } from "../module/address/address.route.js";
+import { AdminRoutes } from "../module/admin/admin.route.js";
+import { AuthRoutes } from "../module/auth/auth.route.js";
+import { BannerRoutes } from "../module/banner/banner.route.js";
+import { CartRoutes } from "../module/cart/cart.route.js";
+import { CategoryRoutes } from "../module/category/category.route.js";
+import { DeliverySlotRoutes } from "../module/delivery-slot/delivery-slot.route.js";
+import { NotificationRoutes } from "../module/notification/notification.route.js";
+import { OrderRoutes } from "../module/order/order.route.js";
+import { ProductRoutes } from "../module/product/product.route.js";
+import { ReviewRoutes } from "../module/review/review.route.js";
+import { SellerRoutes } from "../module/seller/seller.route.js";
+import { WeeklyDiscountRoutes } from "../module/weekly-discount/weekly-discount.route.js";
 
 const router = Router();
 

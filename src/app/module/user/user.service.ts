@@ -1,7 +1,7 @@
-import { Role } from "../../../generated/prisma/enums";
-import { auth } from "../../lib/auth";
-import { prisma } from "../../lib/prisma";
-import { ICreateSeller } from "./user.interface";
+import { Role } from "../../../generated/prisma/enums.js";
+import { auth } from "../../lib/auth.js";
+import { prisma } from "../../lib/prisma.js";
+import { ICreateSeller } from "./user.interface.js";
 
 const createSeller = async (payload: ICreateSeller) => {
   const { seller, password } = payload;
@@ -28,7 +28,7 @@ const createSeller = async (payload: ICreateSeller) => {
     throw new Error("Seller user creation failed");
   }
 
-  const result = await prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx: any) => {
     const user = await tx.user.update({
       where: {
         id: signUpResult.user.id,

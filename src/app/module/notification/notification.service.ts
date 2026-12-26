@@ -1,9 +1,9 @@
-import { Prisma } from "../../../generated/prisma/client";
-import { NotificationType } from "../../../generated/prisma/enums";
-import { prisma } from "../../lib/prisma";
-import { AppError } from "../../shared/AppError";
-import { sendEmail } from "../../utils/email";
-import { IListNotificationsQuery } from "./notification.interface";
+import { Prisma } from "../../../generated/prisma/client.js";
+import { NotificationType } from "../../../generated/prisma/enums.js";
+import { prisma } from "../../lib/prisma.js";
+import { AppError } from "../../shared/AppError.js";
+import { sendEmail } from "../../utils/email.js";
+import { IListNotificationsQuery } from "./notification.interface.js";
 
 export interface ICreateNotification {
   userId: string;

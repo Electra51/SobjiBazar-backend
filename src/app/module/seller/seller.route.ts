@@ -1,8 +1,8 @@
 import { Router } from "express";
-import { Role } from "../../../generated/prisma/enums";
-import { multerUpload } from "../../config/multer.config";
-import { checkAuth } from "../../middleware/checkAuth";
-import { SellerController } from "./seller.controller";
+import { Role } from "../../../generated/prisma/enums.js";
+import { multerUpload } from "../../config/multer.config.js";
+import { checkAuth } from "../../middleware/checkAuth.js";
+import { SellerController } from "./seller.controller.js";
 
 const router = Router();
 
@@ -28,11 +28,7 @@ router.post(
 );
 
 // Seller dashboard
-router.get(
-  "/me",
-  checkAuth(Role.SELLER),
-  SellerController.getMySellerProfile,
-);
+router.get("/me", checkAuth(Role.SELLER), SellerController.getMySellerProfile);
 router.patch(
   "/me",
   checkAuth(Role.SELLER),

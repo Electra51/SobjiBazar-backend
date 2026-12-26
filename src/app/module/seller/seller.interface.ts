@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { Gender } from "../../../generated/prisma/enums";
+import { Gender } from "../../../generated/prisma/enums.js";
 
 export const applySellerSchema = z.object({
   storeName: z.string().trim().min(2).max(100),

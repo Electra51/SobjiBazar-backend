@@ -1,4 +1,4 @@
-import { Gender } from "../../../generated/prisma/enums";
+import { Gender } from "../../../generated/prisma/enums.js";
 
 export interface ICreateSeller {
   password: string;

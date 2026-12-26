@@ -1,7 +1,7 @@
 import ejs from "ejs";
 import nodemailer from "nodemailer";
 import path from "path";
-import { envVars } from "../config/env";
+import { envVars } from "../config/env.js";
 
 const transporter = nodemailer.createTransport({
   host: envVars.EMAIL_SENDER.SMTP_HOST,

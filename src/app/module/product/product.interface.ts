@@ -9,16 +9,44 @@ const productUnitSchema = z.enum([
   "ML",
 ]);
 
-export const productVariantSchema = z.object({
-  id: z.string().trim().min(1).optional(),
-  label: z.string().trim().max(100).optional(),
-  unit: productUnitSchema,
-  price: z.number().positive(),
-  mrp: z.number().positive().optional(),
-  stock: z.number().int().min(0).default(0),
-  sku: z.string().trim().max(100).optional(),
-  isDefault: z.boolean().optional(),
-});
+export const productVariantSchema = z
+  .object({
+    id: z.string().trim().min(1).optional(),
+    label: z.string().trim().max(100).optional(),
+    unit: productUnitSchema,
+    price: z.number().positive(),
+    mrp: z.number().positive().optional(),
+    stock: z.number().int().min(0).default(0),
+    sku: z.string().trim().max(100).optional(),
+    isDefault: z.boolean().optional(),
+  })
+  .superRefine((variant, ctx) => {
+    if (variant.mrp !== undefined && variant.mrp < variant.price) {
+      ctx.addIssue({
+        code: "custom",
+        message: "MRP cannot be less than the selling price",
+        path: ["mrp"],
+      });
+    }
+  });
+
+const validateExpiryDate = (
+  data: { expiryDate?: Date | null },
+  ctx: z.RefinementCtx,
+) => {
+  if (!data.expiryDate) return;
+
+  const todayStart = new Date();
+  todayStart.setUTCHours(0, 0, 0, 0);
+
+  if (data.expiryDate.getTime() < todayStart.getTime()) {
+    ctx.addIssue({
+      code: "custom",
+      message: "Expiry date cannot be in the past",
+      path: ["expiryDate"],
+    });
+  }
+};
 
 export const createProductSchema = z.object({
   name: z.string().trim().min(2).max(150),
@@ -49,7 +77,7 @@ export const createProductSchema = z.object({
   categoryId: z.string().trim().min(1),
   images: z.array(z.url().max(1000)).max(10).optional(),
   variants: z.array(productVariantSchema).min(1).max(1),
-});
+}).superRefine(validateExpiryDate);
 
 export const updateProductSchema = z.object({
   name: z.string().trim().min(2).max(150).optional(),
@@ -81,7 +109,7 @@ export const updateProductSchema = z.object({
   images: z.array(z.url().max(1000)).max(10).optional(),
   variants: z.array(productVariantSchema).min(1).max(1).optional(),
   isActive: z.boolean().optional(),
-});
+}).superRefine(validateExpiryDate);
 
 export const updateProductStockSchema = z.object({
   variants: z
@@ -140,10 +168,6 @@ export const listAdminProductsSchema = listMyProductsSchema.extend({
   hidden: booleanQuery,
 });
 
-export const rejectProductSchema = z.object({
-  reason: z.string().trim().min(3).max(1000),
-});
-
 export const setProductFeaturedSchema = z.object({
   isFeatured: z.boolean(),
 });
@@ -161,7 +185,6 @@ export type IUpdateProductStockPayload = z.infer<
 export type IListProductsQuery = z.infer<typeof listProductsSchema>;
 export type IListMyProductsQuery = z.infer<typeof listMyProductsSchema>;
 export type IListAdminProductsQuery = z.infer<typeof listAdminProductsSchema>;
-export type IRejectProductPayload = z.infer<typeof rejectProductSchema>;
 export type ISetProductFeaturedPayload = z.infer<
   typeof setProductFeaturedSchema
 >;

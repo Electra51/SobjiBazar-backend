@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import status from "http-status";
-import { catchAsync } from "../../shared/catchAsync";
-import { sendResponse } from "../../shared/sendResponse";
+import { catchAsync } from "../../shared/catchAsync.js";
+import { sendResponse } from "../../shared/sendResponse.js";
 import {
   createReviewSchema,
   listAdminReviewsSchema,
@@ -9,8 +9,8 @@ import {
   replyReviewSchema,
   setReviewVisibilitySchema,
   updateReviewSchema,
-} from "./review.interface";
-import { ReviewService } from "./review.service";
+} from "./review.interface.js";
+import { ReviewService } from "./review.service.js";
 
 const createReview = catchAsync(async (req: Request, res: Response) => {
   const payload = createReviewSchema.parse(req.body);
@@ -86,10 +86,7 @@ const deleteMyReview = catchAsync(async (req: Request, res: Response) => {
 
 const getSellerReviews = catchAsync(async (req: Request, res: Response) => {
   const query = listReviewsSchema.parse(req.query);
-  const result = await ReviewService.getSellerReviews(
-    req.user.userId,
-    query,
-  );
+  const result = await ReviewService.getSellerReviews(req.user.userId, query);
 
   sendResponse(res, {
     httpStatusCode: status.OK,
@@ -128,23 +125,21 @@ const getAllReviews = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
-const setReviewVisibility = catchAsync(
-  async (req: Request, res: Response) => {
-    const { id } = req.params;
-    const { isVisible } = setReviewVisibilitySchema.parse(req.body);
-    const result = await ReviewService.setReviewVisibility(
-      id as string,
-      isVisible,
-    );
+const setReviewVisibility = catchAsync(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const { isVisible } = setReviewVisibilitySchema.parse(req.body);
+  const result = await ReviewService.setReviewVisibility(
+    id as string,
+    isVisible,
+  );
 
-    sendResponse(res, {
-      httpStatusCode: status.OK,
-      success: true,
-      message: "Review visibility updated successfully",
-      data: result,
-    });
-  },
-);
+  sendResponse(res, {
+    httpStatusCode: status.OK,
+    success: true,
+    message: "Review visibility updated successfully",
+    data: result,
+  });
+});
 
 export const ReviewController = {
   createReview,
