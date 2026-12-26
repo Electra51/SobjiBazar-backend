@@ -3,6 +3,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { bearer, emailOTP } from "better-auth/plugins";
 import { Role, UserStatus } from "../../generated/prisma/enums.js";
 import { envVars } from "../config/env.js";
+import { trustedOrigins } from "../config/origins.js";
 import { sendEmail } from "../utils/email.js";
 import { prisma } from "./prisma.js";
 
@@ -130,10 +131,7 @@ export const auth = betterAuth({
     signIn: `${envVars.BETTER_AUTH_URL}/api/v1/auth/google/success`,
   },
 
-  trustedOrigins: [
-    process.env.BETTER_AUTH_URL || "http://localhost:5000",
-    envVars.FRONTEND_URL,
-  ],
+  trustedOrigins,
 
   advanced: {
     useSecureCookies: isProduction,
