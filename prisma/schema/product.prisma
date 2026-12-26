@@ -3,7 +3,32 @@ model Product {
   name            String
   slug            String        @unique
   description     String?       @db.Text
+  specifications  String?       @db.Text
+  benefits        String?       @db.Text
+  instructions    String?       @db.Text
+  details         String?       @db.Text
+  brand           String?
+  lowStockThreshold Int         @default(5)
+  storageType     StorageType?
+  storageTemperature String?
+  expiryDate      DateTime?
+  cutType         String?
+  sourceFarm      String?
+  packingDate     DateTime?
+  shelfLife       String?
+  dietaryType     DietaryType?
+  isHalal         Boolean       @default(false)
+  ingredients     String?       @db.Text
+  allergenInfo    String?       @db.Text
+  nutritionInfo   String?       @db.Text
+  volume          String?
+  sugarContent    String?
+  fragrance       String?
+  safetyWarning   String?       @db.Text
+  returnPolicy    String?       @db.Text
   status          ProductStatus @default(PENDING)
+  isFeatured      Boolean       @default(false)
+  isHiddenByAdmin Boolean       @default(false)
   rejectionReason String?
   isActive        Boolean       @default(true)
   isDeleted       Boolean       @default(false)
@@ -23,13 +48,16 @@ model Product {
   reviewedById String?
   reviewedBy   User?   @relation("ProductReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
 
-  variants ProductVariant[]
-  images   ProductImage[]
-  reviews  Review[]
+  variants        ProductVariant[]
+  images          ProductImage[]
+  reviews         Review[]
+  weeklyDiscounts WeeklyDiscount[]
 
   @@index([categoryId])
   @@index([sellerId])
   @@index([status])
+  @@index([isFeatured])
+  @@index([isHiddenByAdmin])
   @@index([isDeleted])
   @@map("product")
 }

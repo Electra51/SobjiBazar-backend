@@ -26,8 +26,9 @@ model Seller {
   userId String? @unique
   user   User?   @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: Cascade)
 
-  products     Product[]
-  sellerOrders SellerOrder[]
+  products        Product[]
+  sellerOrders    SellerOrder[]
+  weeklyDiscounts WeeklyDiscount[]
 
   @@index([email], name: "seller_email_index")
   @@index([isDeleted], name: "seller_is_deleted_index")
@@ -38,6 +39,7 @@ model SellerApplication {
   id                 String            @id @default(uuid(7))
   storeName          String
   description        String?           @db.Text
+  logo               String?
   contactNumber      String
   address            String
   registrationNumber String?
@@ -56,7 +58,11 @@ model SellerApplication {
   reviewedById String?
   reviewedBy   User?   @relation("SellerApplicationReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
 
+  storeCategoryId String?
+  storeCategory   Category? @relation("SellerApplicationCategory", fields: [storeCategoryId], references: [id], onDelete: SetNull)
+
   @@index([userId])
   @@index([status])
+  @@index([storeCategoryId])
   @@map("seller_application")
 }

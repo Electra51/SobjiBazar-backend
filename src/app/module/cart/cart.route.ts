@@ -5,6 +5,16 @@ import { CartController } from "./cart.controller";
 
 const router = Router();
 
+// Public: stateless guest cart pricing preview
+router.post("/preview", CartController.previewCart);
+
+// Customer/seller: merge guest cart after login
+router.post(
+  "/merge",
+  checkAuth(Role.CUSTOMER, Role.SELLER),
+  CartController.mergeGuestCart,
+);
+
 router.get(
   "/",
   checkAuth(Role.CUSTOMER, Role.SELLER),

@@ -4,6 +4,7 @@ import { catchAsync } from "../../shared/catchAsync";
 import { sendResponse } from "../../shared/sendResponse";
 import {
   addCartItemSchema,
+  cartItemsSchema,
   updateCartItemSchema,
 } from "./cart.interface";
 import { CartService } from "./cart.service";
@@ -15,6 +16,30 @@ const getCart = catchAsync(async (req: Request, res: Response) => {
     httpStatusCode: status.OK,
     success: true,
     message: "Cart fetched successfully",
+    data: result,
+  });
+});
+
+const previewCart = catchAsync(async (req: Request, res: Response) => {
+  const payload = cartItemsSchema.parse(req.body);
+  const result = await CartService.previewCart(payload);
+
+  sendResponse(res, {
+    httpStatusCode: status.OK,
+    success: true,
+    message: "Cart preview generated successfully",
+    data: result,
+  });
+});
+
+const mergeGuestCart = catchAsync(async (req: Request, res: Response) => {
+  const payload = cartItemsSchema.parse(req.body);
+  const result = await CartService.mergeGuestCart(req.user.userId, payload);
+
+  sendResponse(res, {
+    httpStatusCode: status.OK,
+    success: true,
+    message: "Cart merged successfully",
     data: result,
   });
 });
@@ -76,6 +101,8 @@ const clearCart = catchAsync(async (req: Request, res: Response) => {
 
 export const CartController = {
   getCart,
+  previewCart,
+  mergeGuestCart,
   addCartItem,
   updateCartItem,
   removeCartItem,

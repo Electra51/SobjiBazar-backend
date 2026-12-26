@@ -34,8 +34,10 @@ export const auth = betterAuth({
     },
   },
   emailVerification: {
-    sendOnSignUp: true,
-    sendOnSignIn: true,
+    // OTPs are sent explicitly: on normal registration, and for seller
+    // applicants only after an admin approves their application.
+    sendOnSignUp: false,
+    sendOnSignIn: false,
     // Registration must not create a session; the user has to sign in
     // explicitly after verifying their email.
     autoSignInAfterVerification: false,
@@ -89,6 +91,7 @@ export const auth = betterAuth({
               templateData: {
                 name: user.name,
                 otp,
+                verifyUrl: `${envVars.FRONTEND_URL}/verify-email?email=${encodeURIComponent(email)}`,
               },
             });
           }

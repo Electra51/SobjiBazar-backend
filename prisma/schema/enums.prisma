@@ -15,10 +15,33 @@ enum ApplicationStatus {
   REJECTED
 }
 
+enum DiscountType {
+  PERCENTAGE
+  FIXED
+}
+
+enum OfferStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 enum Gender {
   MALE
   FEMALE
   OTHER
+}
+
+enum StorageType {
+  AMBIENT
+  CHILLED
+  FROZEN
+}
+
+enum DietaryType {
+  VEG
+  NON_VEG
+  EGG
 }
 
 enum ProductStatus {
@@ -75,5 +98,6 @@ enum NotificationType {
   PRODUCT_STATUS
   PRODUCT_REVIEW
   REVIEW_REPLY
+  WEEKLY_DISCOUNT
   SYSTEM
 }

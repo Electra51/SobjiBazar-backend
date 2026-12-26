@@ -28,10 +28,12 @@ const getDashboardStats = async () => {
     sellers,
     pendingSellerApplications,
     pendingProducts,
+    hiddenProducts,
     approvedProducts,
     rejectedProducts,
     categories,
     recentPendingProducts,
+    recentHiddenProducts,
     recentSellerApplications,
   ] = await Promise.all([
     prisma.user.count({ where: { isDeleted: false } }),
@@ -42,6 +44,9 @@ const getDashboardStats = async () => {
     }),
     prisma.product.count({
       where: { status: ProductStatus.PENDING, isDeleted: false },
+    }),
+    prisma.product.count({
+      where: { isHiddenByAdmin: true, isDeleted: false },
     }),
     prisma.product.count({
       where: { status: ProductStatus.APPROVED, isDeleted: false },
@@ -59,6 +64,18 @@ const getDashboardStats = async () => {
         seller: { select: { id: true, name: true } },
       },
       orderBy: { createdAt: "desc" },
+      take: 5,
+    }),
+    prisma.product.findMany({
+      where: { isHiddenByAdmin: true, isDeleted: false },
+      select: {
+        id: true,
+        name: true,
+        createdAt: true,
+        updatedAt: true,
+        seller: { select: { id: true, name: true } },
+      },
+      orderBy: { updatedAt: "desc" },
       take: 5,
     }),
     prisma.sellerApplication.findMany({
@@ -81,11 +98,13 @@ const getDashboardStats = async () => {
       sellers,
       pendingSellerApplications,
       pendingProducts,
+      hiddenProducts,
       approvedProducts,
       rejectedProducts,
       categories,
     },
     recentPendingProducts,
+    recentHiddenProducts,
     recentSellerApplications,
   };
 };

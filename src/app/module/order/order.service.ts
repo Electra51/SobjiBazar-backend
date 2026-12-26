@@ -9,6 +9,10 @@ import { AppError } from "../../shared/AppError";
 import { getOrCreateCustomer } from "../../shared/customer";
 import { getCartForCustomer } from "../cart/cart.service";
 import {
+  applyOfferToPrice,
+  pickActiveOffer,
+} from "../weekly-discount/weekly-discount.utils";
+import {
   createNotifications,
   sendNotificationEmail,
 } from "../notification/notification.service";
@@ -218,6 +222,10 @@ const placeOrder = async (userId: string, payload: IPlaceOrderPayload) => {
       subtotal: number;
     }
   >();
+  const itemPricing = new Map<
+    string,
+    ReturnType<typeof applyOfferToPrice>
+  >();
 
   for (const item of cart.items) {
     const product = item.variant.product;
@@ -228,6 +236,7 @@ const placeOrder = async (userId: string, payload: IPlaceOrderPayload) => {
       !item.variant.isActive ||
       product.isDeleted ||
       !product.isActive ||
+      product.isHiddenByAdmin ||
       product.status !== "APPROVED"
     ) {
       throw new AppError(400, `${product.name} is no longer available`);
@@ -258,9 +267,13 @@ const placeOrder = async (userId: string, payload: IPlaceOrderPayload) => {
       groups.set(seller.id, group);
     }
 
+    const activeOffer = pickActiveOffer(product.weeklyDiscounts);
+    const pricing = applyOfferToPrice(item.variant.price, activeOffer);
+    itemPricing.set(item.id, pricing);
+
     group.items.push(item);
     group.subtotal = round2(
-      group.subtotal + item.variant.price * item.quantity,
+      group.subtotal + pricing.effectivePrice * item.quantity,
     );
   }
 
@@ -275,6 +288,12 @@ const placeOrder = async (userId: string, payload: IPlaceOrderPayload) => {
 
   const subtotal = round2(
     [...groups.values()].reduce((sum, group) => sum + group.subtotal, 0),
+  );
+  const discount = round2(
+    cart.items.reduce((sum, item) => {
+      const pricing = itemPricing.get(item.id);
+      return sum + (pricing?.discountAmount ?? 0) * item.quantity;
+    }, 0),
   );
   const deliveryFee =
     subtotal >= FREE_DELIVERY_THRESHOLD ? 0 : DELIVERY_FEE;
@@ -353,6 +372,7 @@ const placeOrder = async (userId: string, payload: IPlaceOrderPayload) => {
           shippingCountry: address.country,
           subtotal,
           deliveryFee,
+          discount,
           total,
           paymentMethod: payload.paymentMethod,
           status: OrderStatus.PLACED,
@@ -375,18 +395,30 @@ const placeOrder = async (userId: string, payload: IPlaceOrderPayload) => {
                 ),
                 status: SellerOrderStatus.PLACED,
                 items: {
-                  create: group.items.map((item) => ({
-                    variantId: item.variantId,
-                    productId: item.variant.product.id,
-                    productName: item.variant.product.name,
-                    variantLabel: item.variant.label,
-                    unit: item.variant.unit,
-                    unitPrice: item.variant.price,
-                    quantity: item.quantity,
-                    totalPrice: round2(
-                      item.variant.price * item.quantity,
-                    ),
-                  })),
+                  create: group.items.map((item) => {
+                    const pricing = itemPricing.get(item.id) ?? {
+                      effectivePrice: item.variant.price,
+                      discountAmount: 0,
+                      discountPercent: 0,
+                    };
+
+                    return {
+                      variantId: item.variantId,
+                      productId: item.variant.product.id,
+                      productName: item.variant.product.name,
+                      variantLabel: item.variant.label,
+                      unit: item.variant.unit,
+                      unitPrice: pricing.effectivePrice,
+                      originalPrice: item.variant.price,
+                      discountAmount: round2(
+                        pricing.discountAmount * item.quantity,
+                      ),
+                      quantity: item.quantity,
+                      totalPrice: round2(
+                        pricing.effectivePrice * item.quantity,
+                      ),
+                    };
+                  }),
                 },
               };
             }),

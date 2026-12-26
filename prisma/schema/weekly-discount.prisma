@@ -1,0 +1,32 @@
+model WeeklyDiscount {
+  id              String       @id @default(uuid(7))
+  discountType    DiscountType
+  discountValue   Float
+  startAt         DateTime
+  endAt           DateTime
+  status          OfferStatus  @default(PENDING)
+  isActive        Boolean      @default(true)
+  rejectionReason String?
+  reviewedAt      DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  //relations
+
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  sellerId String?
+  seller   Seller? @relation(fields: [sellerId], references: [id], onDelete: SetNull)
+
+  requestedById String?
+  requestedBy   User?   @relation("WeeklyDiscountRequester", fields: [requestedById], references: [id], onDelete: SetNull)
+
+  reviewedById String?
+  reviewedBy   User?   @relation("WeeklyDiscountReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([productId])
+  @@index([sellerId])
+  @@index([status, isActive, startAt, endAt])
+  @@map("weekly_discount")
+}

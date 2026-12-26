@@ -2,6 +2,7 @@ import { JwtPayload } from "jsonwebtoken";
 import { UserStatus } from "../../../generated/prisma/enums";
 import { envVars } from "../../config/env";
 import { IRequestUser } from "../../interfaces/requestUser.interface";
+import { AppError } from "../../shared/AppError";
 import { auth } from "../../lib/auth";
 import { prisma } from "../../lib/prisma";
 import { jwtUtils } from "../../utils/jwt";
@@ -44,6 +45,17 @@ const registerUser = async (payload: IRegisterPatientPayload) => {
     // Email/password registration never signs the user in. No JWT or session
     // is issued until the email is verified and the user signs in explicitly.
     if (!data.user.emailVerified) {
+      try {
+        await auth.api.sendVerificationOTP({
+          body: {
+            email: data.user.email,
+            type: "email-verification",
+          },
+        });
+      } catch (error) {
+        console.error("Failed to send registration verification OTP", error);
+      }
+
       return { user: data.user, customer };
     }
 
@@ -147,6 +159,11 @@ const getMe = async (user: IRequestUser) => {
     include: {
       customer: true,
       seller: true,
+      sellerApplications: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { id: true, status: true },
+      },
     },
   });
   if (!isUserExists) {
@@ -290,6 +307,29 @@ const verifyEmail = async (email: string, otp: string) => {
 
   return result;
 };
+const resendVerificationOTP = async (email: string) => {
+  const user = await prisma.user.findUnique({
+    where: { email },
+  });
+
+  if (!user || user.isDeleted || user.status === UserStatus.SUSPENDED) {
+    throw new AppError(404, "User not found");
+  }
+
+  if (user.emailVerified) {
+    throw new AppError(409, "Email is already verified");
+  }
+
+  await auth.api.sendVerificationOTP({
+    body: {
+      email: user.email,
+      type: "email-verification",
+    },
+  });
+
+  return { sent: true };
+};
+
 const forgetPassword = async (email: string) => {
   const isUserExist = await prisma.user.findUnique({
     where: {
@@ -413,6 +453,7 @@ export const AuthService = {
   changePassword,
   logoutUser,
   verifyEmail,
+  resendVerificationOTP,
   forgetPassword,
   resetPassword,
   googleLoginSuccess,

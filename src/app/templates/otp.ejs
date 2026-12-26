@@ -1,2 +1,5 @@
 <h2>Hello <%= name %></h2>
 <p>Your OTP is <b><%= otp %></b>. It will expire in 2 minutes.</p>
+<% if (typeof verifyUrl !== 'undefined' && verifyUrl) { %>
+<p>Verify your email here: <a href="<%= verifyUrl %>"><%= verifyUrl %></a></p>
+<% } %>

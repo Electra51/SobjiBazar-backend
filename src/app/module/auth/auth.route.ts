@@ -25,6 +25,7 @@ router.post(
 );
 
 router.post("/verify-email", AuthController.verifyEmail);
+router.post("/resend-otp", AuthController.resendVerificationOTP);
 router.post("/forget-password", AuthController.forgetPassword);
 router.post("/reset-password", AuthController.resetPassword);
 

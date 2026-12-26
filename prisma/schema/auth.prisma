@@ -22,6 +22,8 @@ model User {
   sellerApplications   SellerApplication[] @relation("SellerApplicationOwner")
   reviewedApplications SellerApplication[] @relation("SellerApplicationReviewer")
   reviewedProducts     Product[]           @relation("ProductReviewer")
+  requestedWeeklyDiscounts WeeklyDiscount[] @relation("WeeklyDiscountRequester")
+  reviewedWeeklyDiscounts  WeeklyDiscount[] @relation("WeeklyDiscountReviewer")
   notifications        Notification[]
 
   @@unique([email])

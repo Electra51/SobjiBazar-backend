@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import status from "http-status";
 import { envVars } from "../../config/env";
 import { auth } from "../../lib/auth";
+import { AppError } from "../../shared/AppError";
 import { catchAsync } from "../../shared/catchAsync";
 import { sendResponse } from "../../shared/sendResponse";
 import { tokenUtils } from "../../utils/token";
@@ -154,6 +155,25 @@ const verifyEmail = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const resendVerificationOTP = catchAsync(
+  async (req: Request, res: Response) => {
+    const email = String(req.body?.email ?? "").trim();
+
+    if (!email) {
+      throw new AppError(400, "Email is required");
+    }
+
+    const result = await AuthService.resendVerificationOTP(email);
+
+    sendResponse(res, {
+      httpStatusCode: status.OK,
+      success: true,
+      message: "Verification OTP sent to your email",
+      data: result,
+    });
+  },
+);
+
 const forgetPassword = catchAsync(async (req: Request, res: Response) => {
   const { email } = req.body;
   await AuthService.forgetPassword(email);
@@ -233,6 +253,7 @@ const handleOAuthError = catchAsync((req: Request, res: Response) => {
 });
 
 export const AuthController = {
+  resendVerificationOTP,
   registerUser,
   loginUser,
   getMe,
