@@ -51,6 +51,9 @@ router.patch(
 
 // Public
 router.get("/lowest-price", ProductController.getLowestPrice);
+router.get("/best-selling", ProductController.getBestSellingProducts);
+router.get("/trending", ProductController.getTrendingProducts);
+router.post("/:id/events", ProductController.trackProductEvent);
 router.get("/", ProductController.getPublicProducts);
 router.get("/:slug", ProductController.getPublicProductBySlug);
 

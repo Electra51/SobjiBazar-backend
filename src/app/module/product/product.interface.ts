@@ -176,6 +176,14 @@ export const setProductVisibilitySchema = z.object({
   hidden: z.boolean(),
 });
 
+export const topProductsQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(12).default(5),
+});
+
+export const trackProductEventSchema = z.object({
+  type: z.enum(["VIEW", "WISHLIST_ADD"]),
+});
+
 export type IProductVariantPayload = z.infer<typeof productVariantSchema>;
 export type ICreateProductPayload = z.infer<typeof createProductSchema>;
 export type IUpdateProductPayload = z.infer<typeof updateProductSchema>;
@@ -187,6 +195,10 @@ export type IListMyProductsQuery = z.infer<typeof listMyProductsSchema>;
 export type IListAdminProductsQuery = z.infer<typeof listAdminProductsSchema>;
 export type ISetProductFeaturedPayload = z.infer<
   typeof setProductFeaturedSchema
+>;
+export type ITopProductsQuery = z.infer<typeof topProductsQuerySchema>;
+export type ITrackProductEventPayload = z.infer<
+  typeof trackProductEventSchema
 >;
 export type ISetProductVisibilityPayload = z.infer<
   typeof setProductVisibilitySchema

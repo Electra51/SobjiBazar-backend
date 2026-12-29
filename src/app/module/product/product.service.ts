@@ -1,5 +1,10 @@
 import { Prisma } from "../../../generated/prisma/client.js";
-import { OfferStatus, ProductStatus } from "../../../generated/prisma/enums.js";
+import {
+  OfferStatus,
+  ProductEventType,
+  ProductStatus,
+  SellerOrderStatus,
+} from "../../../generated/prisma/enums.js";
 import { prisma } from "../../lib/prisma.js";
 import { deleteFileFromCloudinary } from "../../config/cloudinary.config.js";
 import { AppError } from "../../shared/AppError.js";
@@ -824,6 +829,323 @@ const getPublicProductBySlug = async (slug: string) => {
   return withPriceRange(product);
 };
 
+const publicInStockWhere: Prisma.ProductWhereInput = {
+  isDeleted: false,
+  isActive: true,
+  status: ProductStatus.APPROVED,
+  isHiddenByAdmin: false,
+  category: { isDeleted: false, isActive: true },
+  seller: { isDeleted: false, isActive: true },
+  variants: { some: { isActive: true, stock: { gt: 0 } } },
+};
+
+const pickDiverseProducts = <T extends { category: { id: string } }>(
+  products: T[],
+  limit: number,
+  maxPerCategory = 2,
+) => {
+  const picked: T[] = [];
+  const remaining: T[] = [];
+  const categoryCounts = new Map<string, number>();
+
+  for (const product of products) {
+    const count = categoryCounts.get(product.category.id) ?? 0;
+
+    if (picked.length < limit && count < maxPerCategory) {
+      picked.push(product);
+      categoryCounts.set(product.category.id, count + 1);
+    } else {
+      remaining.push(product);
+    }
+  }
+
+  for (const product of remaining) {
+    if (picked.length >= limit) break;
+    picked.push(product);
+  }
+
+  return picked;
+};
+
+const getPopularFallbackProducts = async (
+  excludeIds: string[],
+  limit: number,
+) => {
+  if (limit <= 0) return [];
+
+  const products = await prisma.product.findMany({
+    where: {
+      ...publicInStockWhere,
+      ...(excludeIds.length ? { id: { notIn: excludeIds } } : {}),
+    },
+    include: productInclude,
+    orderBy: { createdAt: "desc" },
+    take: 40,
+  });
+
+  return products
+    .map(withPriceRange)
+    .sort(
+      (first, second) =>
+        (second.averageRating ?? 0) - (first.averageRating ?? 0) ||
+        (second.reviewCount ?? 0) - (first.reviewCount ?? 0),
+    )
+    .slice(0, limit);
+};
+
+/**
+ * Best Selling: highest quantity sold in non-cancelled orders over the last
+ * 30 days. Falls back to highly rated in-stock products when order history is
+ * still sparse.
+ */
+const getBestSellingProducts = async (limit = 5) => {
+  const since = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+
+  const salesRows = await prisma.orderItem.groupBy({
+    by: ["productId"],
+    where: {
+      productId: { not: null },
+      createdAt: { gte: since },
+      sellerOrder: { status: { not: SellerOrderStatus.CANCELLED } },
+    },
+    _sum: { quantity: true },
+    orderBy: { _sum: { quantity: "desc" } },
+    take: 60,
+  });
+
+  const salesMap = new Map<string, number>();
+  for (const row of salesRows) {
+    if (row.productId) {
+      salesMap.set(row.productId, row._sum.quantity ?? 0);
+    }
+  }
+
+  const ids = [...salesMap.keys()];
+  const products = ids.length
+    ? await prisma.product.findMany({
+        where: { ...publicInStockWhere, id: { in: ids } },
+        include: productInclude,
+      })
+    : [];
+
+  const ranked = products
+    .map((product) => ({
+      ...withPriceRange(product),
+      soldCount: salesMap.get(product.id) ?? 0,
+    }))
+    .sort(
+      (first, second) =>
+        second.soldCount - first.soldCount ||
+        (second.averageRating ?? 0) - (first.averageRating ?? 0),
+    );
+
+  const picked = pickDiverseProducts(ranked, limit);
+
+  if (picked.length < limit) {
+    const fallback = await getPopularFallbackProducts(
+      picked.map((product) => product.id),
+      limit - picked.length,
+    );
+    picked.push(...fallback.map((product) => ({ ...product, soldCount: 0 })));
+  }
+
+  return picked.slice(0, limit);
+};
+
+/**
+ * Trending: products gaining momentum over the last 7 days compared with the
+ * previous week. Signals: recent sales (with growth), page views, wishlist
+ * adds, cart adds, recent reviews and a small boost for new arrivals.
+ */
+const getTrendingProducts = async (limit = 8) => {
+  const now = new Date();
+  const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+  const twoWeeksAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
+
+  const [recentSalesRows, previousSalesRows, eventRows, reviewRows] =
+    await Promise.all([
+      prisma.orderItem.groupBy({
+        by: ["productId"],
+        where: {
+          productId: { not: null },
+          createdAt: { gte: weekAgo },
+          sellerOrder: { status: { not: SellerOrderStatus.CANCELLED } },
+        },
+        _sum: { quantity: true },
+      }),
+      prisma.orderItem.groupBy({
+        by: ["productId"],
+        where: {
+          productId: { not: null },
+          createdAt: { gte: twoWeeksAgo, lt: weekAgo },
+          sellerOrder: { status: { not: SellerOrderStatus.CANCELLED } },
+        },
+        _sum: { quantity: true },
+      }),
+      prisma.productEvent.groupBy({
+        by: ["productId", "type"],
+        where: {
+          productId: { not: null },
+          createdAt: { gte: weekAgo },
+        },
+        _count: { _all: true },
+      }),
+      prisma.review.groupBy({
+        by: ["productId"],
+        where: { isVisible: true, createdAt: { gte: weekAgo } },
+        _count: { _all: true },
+      }),
+    ]);
+
+  const recentSales = new Map<string, number>();
+  for (const row of recentSalesRows) {
+    if (row.productId) recentSales.set(row.productId, row._sum.quantity ?? 0);
+  }
+
+  const previousSales = new Map<string, number>();
+  for (const row of previousSalesRows) {
+    if (row.productId) previousSales.set(row.productId, row._sum.quantity ?? 0);
+  }
+
+  const events = new Map<
+    string,
+    { views: number; cartAdds: number; wishlistAdds: number }
+  >();
+  for (const row of eventRows) {
+    if (!row.productId) continue;
+
+    const entry = events.get(row.productId) ?? {
+      views: 0,
+      cartAdds: 0,
+      wishlistAdds: 0,
+    };
+    const count = row._count._all;
+
+    if (row.type === ProductEventType.VIEW) entry.views += count;
+    else if (row.type === ProductEventType.CART_ADD) entry.cartAdds += count;
+    else if (row.type === ProductEventType.WISHLIST_ADD) {
+      entry.wishlistAdds += count;
+    }
+
+    events.set(row.productId, entry);
+  }
+
+  const recentReviews = new Map<string, number>();
+  for (const row of reviewRows) {
+    if (row.productId) recentReviews.set(row.productId, row._count._all);
+  }
+
+  const candidateIds = new Set([
+    ...recentSales.keys(),
+    ...previousSales.keys(),
+    ...events.keys(),
+    ...recentReviews.keys(),
+  ]);
+
+  if (candidateIds.size === 0) {
+    const fallback = await getPopularFallbackProducts([], limit);
+    return fallback.map((product) => ({ ...product, trendScore: 0 }));
+  }
+
+  const products = await prisma.product.findMany({
+    where: { ...publicInStockWhere, id: { in: [...candidateIds] } },
+    include: productInclude,
+  });
+
+  const scored = products
+    .map((product) => {
+      const recent = recentSales.get(product.id) ?? 0;
+      const previous = previousSales.get(product.id) ?? 0;
+      const eventStats = events.get(product.id) ?? {
+        views: 0,
+        cartAdds: 0,
+        wishlistAdds: 0,
+      };
+      const reviews = recentReviews.get(product.id) ?? 0;
+      const growth =
+        previous > 0
+          ? Math.max(0, (recent - previous) / previous)
+          : recent > 0
+            ? 1
+            : 0;
+      const isNewArrival =
+        now.getTime() - new Date(product.createdAt).getTime() <=
+        14 * 24 * 60 * 60 * 1000
+          ? 1
+          : 0;
+
+      const activity =
+        recent * 5 +
+        eventStats.views +
+        eventStats.cartAdds * 2 +
+        eventStats.wishlistAdds * 2 +
+        reviews * 3;
+
+      const trendScore =
+        recent * 5 +
+        Math.min(growth, 3) * 4 +
+        eventStats.views * 0.25 +
+        eventStats.cartAdds * 1.5 +
+        eventStats.wishlistAdds * 1.5 +
+        reviews * 3 +
+        isNewArrival * 0.75;
+
+      return {
+        ...withPriceRange(product),
+        trendScore: Math.round(trendScore * 100) / 100,
+        activity,
+      };
+    })
+    .filter((product) => product.activity >= 5)
+    .sort(
+      (first, second) =>
+        second.trendScore - first.trendScore ||
+        (second.averageRating ?? 0) - (first.averageRating ?? 0) ||
+        (second.reviewCount ?? 0) - (first.reviewCount ?? 0),
+    );
+
+  const picked = pickDiverseProducts(scored, limit);
+
+  if (picked.length < limit) {
+    const fallback = await getPopularFallbackProducts(
+      picked.map((product) => product.id),
+      limit - picked.length,
+    );
+    picked.push(
+      ...fallback.map((product) => ({
+        ...product,
+        trendScore: 0,
+        activity: 0,
+      })),
+    );
+  }
+
+  return picked.slice(0, limit).map(({ activity: _activity, ...product }) => product);
+};
+
+const trackProductEvent = async (
+  productId: string,
+  type: "VIEW" | "WISHLIST_ADD",
+) => {
+  const product = await prisma.product.findFirst({
+    where: { ...publicInStockWhere, id: productId },
+    select: { id: true },
+  });
+
+  if (!product) {
+    throw new AppError(404, "Product not found");
+  }
+
+  await prisma.productEvent.create({
+    data: {
+      productId: product.id,
+      type: type as ProductEventType,
+    },
+  });
+
+  return { tracked: true };
+};
+
 const getLowestPrice = async () => {
   const now = new Date();
 
@@ -892,4 +1214,7 @@ export const ProductService = {
   getPublicProducts,
   getPublicProductBySlug,
   getLowestPrice,
+  getBestSellingProducts,
+  getTrendingProducts,
+  trackProductEvent,
 };

@@ -91,6 +91,12 @@ enum SellerOrderStatus {
   CANCELLED
 }
 
+enum ProductEventType {
+  VIEW
+  CART_ADD
+  WISHLIST_ADD
+}
+
 enum NotificationType {
   ORDER_PLACED
   ORDER_STATUS

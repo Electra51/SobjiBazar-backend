@@ -52,6 +52,7 @@ model Product {
   images          ProductImage[]
   reviews         Review[]
   weeklyDiscounts WeeklyDiscount[]
+  events          ProductEvent[]
 
   @@index([categoryId])
   @@index([sellerId])
@@ -101,4 +102,20 @@ model ProductImage {
 
   @@index([productId])
   @@map("product_image")
+}
+
+model ProductEvent {
+  id        String           @id @default(uuid(7))
+  type      ProductEventType
+  userId    String?
+  createdAt DateTime         @default(now())
+
+  //relations
+
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([productId, type, createdAt])
+  @@index([type, createdAt])
+  @@map("product_event")
 }

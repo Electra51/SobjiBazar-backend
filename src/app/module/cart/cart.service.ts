@@ -1,5 +1,5 @@
 import { Prisma } from "../../../generated/prisma/client.js";
-import { OfferStatus } from "../../../generated/prisma/enums.js";
+import { OfferStatus, ProductEventType } from "../../../generated/prisma/enums.js";
 import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../shared/AppError.js";
 import { getOrCreateCustomer } from "../../shared/customer.js";
@@ -276,6 +276,18 @@ const addCartItem = async (userId: string, payload: IAddCartItemPayload) => {
       quantity: newQuantity,
     },
   });
+
+  // Track cart adds for trending products without failing the cart request.
+  try {
+    await prisma.productEvent.create({
+      data: {
+        productId: variant.productId,
+        type: ProductEventType.CART_ADD,
+      },
+    });
+  } catch (error) {
+    console.error("Failed to track cart-add event", error);
+  }
 
   return getCart(userId);
 };

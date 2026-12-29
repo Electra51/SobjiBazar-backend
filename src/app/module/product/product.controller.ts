@@ -10,6 +10,8 @@ import {
   listProductsSchema,
   setProductFeaturedSchema,
   setProductVisibilitySchema,
+  topProductsQuerySchema,
+  trackProductEventSchema,
   updateProductSchema,
   updateProductStockSchema,
 } from "./product.interface.js";
@@ -204,6 +206,50 @@ const getLowestPrice = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
+const getBestSellingProducts = catchAsync(
+  async (req: Request, res: Response) => {
+    const { limit } = topProductsQuerySchema.parse(req.query);
+    const result = await ProductService.getBestSellingProducts(limit);
+
+    sendResponse(res, {
+      httpStatusCode: status.OK,
+      success: true,
+      message: "Best selling products fetched successfully",
+      data: result,
+    });
+  },
+);
+
+const getTrendingProducts = catchAsync(
+  async (req: Request, res: Response) => {
+    const { limit } = topProductsQuerySchema.parse(req.query);
+    const result = await ProductService.getTrendingProducts(limit);
+
+    sendResponse(res, {
+      httpStatusCode: status.OK,
+      success: true,
+      message: "Trending products fetched successfully",
+      data: result,
+    });
+  },
+);
+
+const trackProductEvent = catchAsync(async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const payload = trackProductEventSchema.parse(req.body);
+  const result = await ProductService.trackProductEvent(
+    id as string,
+    payload.type,
+  );
+
+  sendResponse(res, {
+    httpStatusCode: status.CREATED,
+    success: true,
+    message: "Product event tracked successfully",
+    data: result,
+  });
+});
+
 export const ProductController = {
   createProduct,
   uploadProductImage,
@@ -218,4 +264,7 @@ export const ProductController = {
   getPublicProducts,
   getPublicProductBySlug,
   getLowestPrice,
+  getBestSellingProducts,
+  getTrendingProducts,
+  trackProductEvent,
 };
