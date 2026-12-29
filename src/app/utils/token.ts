@@ -65,6 +65,18 @@ const clearAuthCookies = (res: Response) => {
   cookieUtils.clearCookie(res, "better-auth.session_token", authCookieOptions);
   cookieUtils.clearCookie(res, "better-auth.session_data", authCookieOptions);
   cookieUtils.clearCookie(res, "better-auth.state", authCookieOptions);
+  // Better Auth prefixes cookies with `__Secure-` when useSecureCookies is on.
+  cookieUtils.clearCookie(
+    res,
+    "__Secure-better-auth.session_token",
+    authCookieOptions,
+  );
+  cookieUtils.clearCookie(
+    res,
+    "__Secure-better-auth.session_data",
+    authCookieOptions,
+  );
+  cookieUtils.clearCookie(res, "__Secure-better-auth.state", authCookieOptions);
 };
 
 export const tokenUtils = {

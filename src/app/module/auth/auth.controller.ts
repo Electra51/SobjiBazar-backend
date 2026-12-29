@@ -1,3 +1,4 @@
+import { fromNodeHeaders } from "better-auth/node";
 import { Request, Response } from "express";
 import status from "http-status";
 import { envVars } from "../../config/env.js";
@@ -80,7 +81,7 @@ const getMe = catchAsync(async (req: Request, res: Response) => {
 
 const getNewToken = catchAsync(async (req: Request, res: Response) => {
   const refreshToken = req.cookies.refreshToken;
-  const betterAuthSessionToken = req.cookies["better-auth.session_token"];
+  const betterAuthSessionToken = getSessionCookieToken(req);
 
   if (!refreshToken) {
     throw new Error("Refresh token is missing");
@@ -110,9 +111,12 @@ const getNewToken = catchAsync(async (req: Request, res: Response) => {
 
 const changePassword = catchAsync(async (req: Request, res: Response) => {
   const payload = req.body;
-  const betterAuthSession = req.cookies["better-auth.session_token"];
+  const betterAuthSession = getSessionCookieToken(req);
 
-  const result = await AuthService.changePassword(payload, betterAuthSession);
+  const result = await AuthService.changePassword(
+    payload,
+    betterAuthSession ?? "",
+  );
   const { accessToken, refreshToken, token } = result;
 
   //3 token set on cookie
@@ -129,8 +133,8 @@ const changePassword = catchAsync(async (req: Request, res: Response) => {
 });
 
 const logoutUser = catchAsync(async (req: Request, res: Response) => {
-  const betterAuthSessionToken = req.cookies["better-auth.session_token"];
-  const result = await AuthService.logoutUser(betterAuthSessionToken);
+  const betterAuthSessionToken = getSessionCookieToken(req);
+  const result = await AuthService.logoutUser(betterAuthSessionToken ?? "");
   tokenUtils.clearAuthCookies(res);
 
   sendResponse(res, {
@@ -197,40 +201,38 @@ const resetPassword = catchAsync(async (req: Request, res: Response) => {
 });
 
 // /api/v1/auth/login/google?redirect=/profile
+const frontendUrl = envVars.FRONTEND_URL.trim().replace(/\/+$/, "");
+
+const getSessionCookieToken = (req: Request) =>
+  (req.cookies["better-auth.session_token"] as string | undefined) ??
+  (req.cookies["__Secure-better-auth.session_token"] as string | undefined);
+
 const googleLogin = catchAsync((req: Request, res: Response) => {
-  const redirectPath = req.query.redirect || "/dashboard";
+  const rawRedirect =
+    typeof req.query.redirect === "string" ? req.query.redirect : "/account";
+  const redirectPath =
+    rawRedirect.startsWith("/") && !rawRedirect.startsWith("//")
+      ? rawRedirect
+      : "/account";
 
-  const encodedRedirectPath = encodeURIComponent(redirectPath as string);
+  const encodedRedirectPath = encodeURIComponent(redirectPath);
 
-  const callbackURL = `${envVars.BETTER_AUTH_URL}/api/v1/auth/google/success?redirect=${encodedRedirectPath}`;
+  // Redirect back through the frontend proxy so Better Auth's session cookie
+  // is stored first-party on the frontend origin.
+  const callbackURL = `${frontendUrl}/api/v1/auth/google/success?redirect=${encodedRedirectPath}`;
 
-  res.render("googleRedirect", {
-    callbackURL: callbackURL,
-    betterAuthUrl: envVars.BETTER_AUTH_URL,
-  });
+  res.render("googleRedirect", { callbackURL });
 });
 
 const googleLoginSuccess = catchAsync(async (req: Request, res: Response) => {
-  const redirectPath = (req.query.redirect as string) || "/dashboard";
-
-  const sessionToken = req.cookies["better-auth.session_token"];
-
-  if (!sessionToken) {
-    return res.redirect(`${envVars.FRONTEND_URL}/login?error=oauth_failed`);
-  }
+  const redirectPath = (req.query.redirect as string) || "/account";
 
   const session = await auth.api.getSession({
-    headers: {
-      Cookie: `better-auth.session_token=${sessionToken}`,
-    },
+    headers: fromNodeHeaders(req.headers),
   });
 
-  if (!session) {
-    return res.redirect(`${envVars.FRONTEND_URL}/login?error=no_session_found`);
-  }
-
-  if (session && !session.user) {
-    return res.redirect(`${envVars.FRONTEND_URL}/login?error=no_user_found`);
+  if (!session || !session.user) {
+    return res.redirect(`${frontendUrl}/login?error=no_session_found`);
   }
 
   const result = await AuthService.googleLoginSuccess(session);
@@ -239,17 +241,24 @@ const googleLoginSuccess = catchAsync(async (req: Request, res: Response) => {
 
   tokenUtils.setAccessTokenCookie(res, accessToken);
   tokenUtils.setRefreshTokenCookie(res, refreshToken);
+
+  // Mirror the raw session token into the app's own cookie so the existing
+  // checkAuth middleware works for Google logins too.
+  if (session.session?.token) {
+    tokenUtils.setBetterAuthSessionCookie(res, session.session.token);
+  }
+
   // ?redirect=//profile -> /profile
   const isValidRedirectPath =
     redirectPath.startsWith("/") && !redirectPath.startsWith("//");
-  const finalRedirectPath = isValidRedirectPath ? redirectPath : "/dashboard";
+  const finalRedirectPath = isValidRedirectPath ? redirectPath : "/account";
 
-  res.redirect(`${envVars.FRONTEND_URL}${finalRedirectPath}`);
+  res.redirect(`${frontendUrl}${finalRedirectPath}`);
 });
 
 const handleOAuthError = catchAsync((req: Request, res: Response) => {
   const error = (req.query.error as string) || "oauth_failed";
-  res.redirect(`${envVars.FRONTEND_URL}/login?error=${error}`);
+  res.redirect(`${frontendUrl}/login?error=${encodeURIComponent(error)}`);
 });
 
 export const AuthController = {

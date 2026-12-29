@@ -9,8 +9,18 @@ import { prisma } from "./prisma.js";
 
 const isProduction = envVars.NODE_ENV === "production";
 
+const normalizeUrl = (value: string) => value.trim().replace(/\/+$/, "");
+
+// In production the frontend proxies /api/* (including /api/auth/*) to the
+// backend. Keeping Better Auth's public base URL on the frontend origin makes
+// OAuth state/session cookies first-party on the frontend domain, matching
+// email/password login cookies.
+const authBaseURL = normalizeUrl(
+  isProduction ? envVars.FRONTEND_URL : envVars.BETTER_AUTH_URL,
+);
+
 export const auth = betterAuth({
-  baseURL: envVars.BETTER_AUTH_URL,
+  baseURL: authBaseURL,
   secret: envVars.BETTER_AUTH_SECRET,
   database: prismaAdapter(prisma, {
     provider: "postgresql", // or "mysql", "sqlite", ...etc
@@ -125,10 +135,6 @@ export const auth = betterAuth({
       enabled: true,
       maxAge: 60 * 60 * 60 * 24,
     },
-  },
-
-  redirectURLs: {
-    signIn: `${envVars.BETTER_AUTH_URL}/api/v1/auth/google/success`,
   },
 
   trustedOrigins,

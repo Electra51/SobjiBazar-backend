@@ -12,10 +12,9 @@ export const checkAuth =
   async (req: Request, res: Response, next: NextFunction) => {
     try {
       // 1) Better Auth session token verification
-      const sessionToken = cookieUtils.getCookie(
-        req,
-        "better-auth.session_token",
-      );
+      const sessionToken =
+        cookieUtils.getCookie(req, "better-auth.session_token") ??
+        cookieUtils.getCookie(req, "__Secure-better-auth.session_token");
 
       if (sessionToken) {
         const sessionExists = await prisma.session.findFirst({
