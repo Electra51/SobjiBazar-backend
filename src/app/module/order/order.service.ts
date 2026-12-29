@@ -61,27 +61,14 @@ type OrderWithRelations = Prisma.OrderGetPayload<{
   include: typeof orderInclude;
 }>;
 
-/**
- * Order items store a snapshot of the product name/price, but not the image.
- * Attach the current product image and slug (when the product still exists)
- * for customer order history cards.
- */
-const withOrderItemImages = async (orders: OrderWithRelations[]) => {
-  const productIds = [
-    ...new Set(
-      orders.flatMap((order) =>
-        order.sellerOrders.flatMap((sellerOrder) =>
-          sellerOrder.items
-            .map((item) => item.productId)
-            .filter((id): id is string => Boolean(id)),
-        ),
-      ),
-    ),
-  ];
+const getProductImageMap = async (
+  productIds: Array<string | null | undefined>,
+) => {
+  const ids = [...new Set(productIds.filter((id): id is string => Boolean(id)))];
 
-  const products = productIds.length
+  const products = ids.length
     ? await prisma.product.findMany({
-        where: { id: { in: productIds } },
+        where: { id: { in: ids } },
         select: {
           id: true,
           slug: true,
@@ -93,7 +80,7 @@ const withOrderItemImages = async (orders: OrderWithRelations[]) => {
       })
     : [];
 
-  const productMap = new Map(
+  return new Map(
     products.map((product) => [
       product.id,
       {
@@ -104,6 +91,21 @@ const withOrderItemImages = async (orders: OrderWithRelations[]) => {
           null,
       },
     ]),
+  );
+};
+
+/**
+ * Order items store a snapshot of the product name/price, but not the image.
+ * Attach the current product image and slug (when the product still exists)
+ * for customer and seller order views.
+ */
+const withOrderItemImages = async (orders: OrderWithRelations[]) => {
+  const productMap = await getProductImageMap(
+    orders.flatMap((order) =>
+      order.sellerOrders.flatMap((sellerOrder) =>
+        sellerOrder.items.map((item) => item.productId),
+      ),
+    ),
   );
 
   return orders.map((order) => ({
@@ -122,6 +124,33 @@ const withOrderItemImages = async (orders: OrderWithRelations[]) => {
         };
       }),
     })),
+  }));
+};
+
+const withSellerOrderItemImages = async <
+  T extends { items: Array<{ productId: string | null }> },
+>(
+  sellerOrders: T[],
+) => {
+  const productMap = await getProductImageMap(
+    sellerOrders.flatMap((sellerOrder) =>
+      sellerOrder.items.map((item) => item.productId),
+    ),
+  );
+
+  return sellerOrders.map((sellerOrder) => ({
+    ...sellerOrder,
+    items: sellerOrder.items.map((item) => {
+      const product = item.productId
+        ? productMap.get(item.productId)
+        : undefined;
+
+      return {
+        ...item,
+        productImage: product?.image ?? null,
+        productSlug: product?.slug ?? null,
+      };
+    }),
   }));
 };
 
@@ -729,7 +758,7 @@ const getSellerOrders = async (
   ]);
 
   return {
-    items,
+    items: await withSellerOrderItemImages(items),
     meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
   };
 };
@@ -746,7 +775,8 @@ const getSellerOrderById = async (userId: string, sellerOrderId: string) => {
     throw new AppError(404, "Seller order not found");
   }
 
-  return sellerOrder;
+  const [withImages] = await withSellerOrderItemImages([sellerOrder]);
+  return withImages;
 };
 
 const updateSellerOrderStatus = async (
@@ -835,7 +865,8 @@ const updateSellerOrderStatus = async (
     console.error("Order status notification failed", error);
   }
 
-  return updatedSellerOrder;
+  const [withImages] = await withSellerOrderItemImages([updatedSellerOrder]);
+  return withImages;
 };
 
 const getAdminOrders = async (query: IListAdminOrdersQuery) => {
