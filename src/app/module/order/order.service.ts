@@ -38,10 +38,92 @@ const orderInclude = {
     orderBy: { createdAt: "asc" as const },
     include: {
       seller: { select: { id: true, name: true, slug: true, logo: true } },
-      items: { orderBy: { createdAt: "asc" as const } },
+      items: {
+        orderBy: { createdAt: "asc" as const },
+        include: {
+          review: {
+            select: {
+              id: true,
+              rating: true,
+              comment: true,
+              createdAt: true,
+              updatedAt: true,
+              isVisible: true,
+            },
+          },
+        },
+      },
     },
   },
 } as const;
+
+type OrderWithRelations = Prisma.OrderGetPayload<{
+  include: typeof orderInclude;
+}>;
+
+/**
+ * Order items store a snapshot of the product name/price, but not the image.
+ * Attach the current product image and slug (when the product still exists)
+ * for customer order history cards.
+ */
+const withOrderItemImages = async (orders: OrderWithRelations[]) => {
+  const productIds = [
+    ...new Set(
+      orders.flatMap((order) =>
+        order.sellerOrders.flatMap((sellerOrder) =>
+          sellerOrder.items
+            .map((item) => item.productId)
+            .filter((id): id is string => Boolean(id)),
+        ),
+      ),
+    ),
+  ];
+
+  const products = productIds.length
+    ? await prisma.product.findMany({
+        where: { id: { in: productIds } },
+        select: {
+          id: true,
+          slug: true,
+          images: {
+            orderBy: { sortOrder: "asc" as const },
+            select: { url: true, isPrimary: true },
+          },
+        },
+      })
+    : [];
+
+  const productMap = new Map(
+    products.map((product) => [
+      product.id,
+      {
+        slug: product.slug,
+        image:
+          product.images.find((image) => image.isPrimary)?.url ??
+          product.images[0]?.url ??
+          null,
+      },
+    ]),
+  );
+
+  return orders.map((order) => ({
+    ...order,
+    sellerOrders: order.sellerOrders.map((sellerOrder) => ({
+      ...sellerOrder,
+      items: sellerOrder.items.map((item) => {
+        const product = item.productId
+          ? productMap.get(item.productId)
+          : undefined;
+
+        return {
+          ...item,
+          productImage: product?.image ?? null,
+          productSlug: product?.slug ?? null,
+        };
+      }),
+    })),
+  }));
+};
 
 const sellerOrderInclude = {
   order: {
@@ -491,7 +573,7 @@ const getMyOrders = async (userId: string, query: IListOrdersQuery) => {
   ]);
 
   return {
-    items,
+    items: await withOrderItemImages(items),
     meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
   };
 };
@@ -508,7 +590,8 @@ const getMyOrderById = async (userId: string, orderId: string) => {
     throw new AppError(404, "Order not found");
   }
 
-  return order;
+  const [withImages] = await withOrderItemImages([order]);
+  return withImages;
 };
 
 const cancelMyOrder = async (userId: string, orderId: string) => {

@@ -12,6 +12,7 @@ const listAddresses = async (userId: string) => {
   return prisma.address.findMany({
     where: { customerId: customer.id, isDeleted: false },
     orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
+    take: 1,
   });
 };
 
@@ -39,26 +40,50 @@ const createAddress = async (
 ) => {
   const customer = await getOrCreateCustomer(userId);
 
-  const existingCount = await prisma.address.count({
-    where: { customerId: customer.id, isDeleted: false },
-  });
-
-  const shouldBeDefault = payload.isDefault === true || existingCount === 0;
-
+  // A customer keeps exactly one delivery address. Saving again updates that
+  // same record instead of creating a second address.
   return prisma.$transaction(
     async (tx) => {
-      if (shouldBeDefault) {
+      const existing = await tx.address.findFirst({
+        where: { customerId: customer.id, isDeleted: false },
+        orderBy: [{ isDefault: "desc" }, { createdAt: "desc" }],
+      });
+
+      const data = {
+        fullName: payload.fullName,
+        phone: payload.phone,
+        addressLine1: payload.addressLine1,
+        addressLine2: null,
+        label: null,
+        city: payload.city,
+        state: payload.state ?? null,
+        postalCode: payload.postalCode ?? null,
+        country: payload.country ?? "Bangladesh",
+        isDefault: true,
+      };
+
+      if (existing) {
+        // Soft-delete any extra legacy duplicate rows so only one active
+        // address remains for the customer.
         await tx.address.updateMany({
-          where: { customerId: customer.id, isDeleted: false },
-          data: { isDefault: false },
+          where: {
+            customerId: customer.id,
+            isDeleted: false,
+            NOT: { id: existing.id },
+          },
+          data: { isDeleted: true, isDefault: false },
+        });
+
+        return tx.address.update({
+          where: { id: existing.id },
+          data,
         });
       }
 
       return tx.address.create({
         data: {
           customerId: customer.id,
-          ...payload,
-          isDefault: shouldBeDefault,
+          ...data,
         },
       });
     },
