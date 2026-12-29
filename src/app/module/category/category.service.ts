@@ -197,6 +197,8 @@ const updateCategory = async (id: string, payload: IUpdateCategoryPayload) => {
     throw new AppError(404, "Category not found");
   }
 
+  let nextSlug: string | undefined;
+
   if (payload.name && payload.name !== category.name) {
     const nameTaken = await prisma.category.findFirst({
       where: { name: payload.name, NOT: { id } },
@@ -205,6 +207,16 @@ const updateCategory = async (id: string, payload: IUpdateCategoryPayload) => {
     if (nameTaken) {
       throw new AppError(409, "Category with this name already exists");
     }
+
+    // Keep the public slug in sync when an admin renames a category so
+    // routes like /shop?category=beverages do not keep using the old slug.
+    nextSlug = await createUniqueSlug(payload.name, async (candidate) => {
+      const existing = await prisma.category.findFirst({
+        where: { slug: candidate, NOT: { id } },
+        select: { id: true },
+      });
+      return Boolean(existing);
+    });
   }
 
   if (payload.parentId) {
@@ -223,7 +235,7 @@ const updateCategory = async (id: string, payload: IUpdateCategoryPayload) => {
 
   const updated = await prisma.category.update({
     where: { id },
-    data: payload,
+    data: nextSlug ? { ...payload, slug: nextSlug } : payload,
     include: {
       _count: {
         select: {

@@ -118,7 +118,7 @@ const seedBanners = async () => {
         description: "100% Organic & Fresh",
         title: "Fresh Farm Vegetables",
         image: "/images/shop1.jpg",
-        href: "/category/vegetables",
+        href: "/shop?category=fresh-vegetables",
         ctaLabel: "Shop Now",
         priceLabel: "From",
         price: null,
