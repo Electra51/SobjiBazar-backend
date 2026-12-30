@@ -29,12 +29,6 @@ router.get(
   checkAuth(Role.SELLER),
   OrderController.getSellerOrderById,
 );
-router.patch(
-  "/seller/:id/status",
-  checkAuth(Role.SELLER),
-  OrderController.updateSellerOrderStatus,
-);
-
 // Admin delivery + order oversight (declared before /:id)
 router.get("/admin", checkAuth(Role.ADMIN), OrderController.getAdminOrders);
 router.patch(

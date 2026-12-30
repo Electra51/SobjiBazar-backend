@@ -26,9 +26,9 @@ Production-style REST API for **Sobji Bazar**, a multi-vendor grocery marketplac
 - Seller dashboard: products, orders, reviews, weekly offers, store settings, profile
 - Product upload with Cloudinary images, rich product information, grocery attributes, single default variant, low-stock threshold
 - Products go live immediately after upload; admin can hide/show faulty products
-- Managed order fulfilment: seller confirms/packs and marks **READY**; admin delivery team handles **OUT_FOR_DELIVERY → DELIVERED**
+- Read-only seller order view: sold products (image/name/quantity/price), live delivery status and earnings; delivery steps are fully managed by the admin team
 - Automatic stock restore when a seller package is cancelled
-- **Earnings & payouts dashboard**: delivered units sold, gross sales, commission deducted, net earnings, pending/paid payouts and top-selling products
+- **Earnings & payouts dashboard (weekly cycle)**: delivered units sold, gross sales, commission deducted, net earnings, pending/paid payouts and top-selling products
 - Weekly discount requests (admin approval required)
 
 ### Admin
@@ -37,7 +37,7 @@ Production-style REST API for **Sobji Bazar**, a multi-vendor grocery marketplac
 - Seller management
 - Category management (image upload, hide/show, delete with Cloudinary cleanup, top categories by product count)
 - Product oversight — hide/show, feature on homepage
-- **Order & delivery management**: update each seller package status (`CONFIRMED → PACKING → READY → OUT_FOR_DELIVERY → DELIVERED` or cancel), see per-package payment/settlement state and partial-delivery parent status
+- **Order & delivery management**: update each seller package status (`CONFIRMED → PACKING → READY → OUT_FOR_DELIVERY → DELIVERED` or cancel) or use order-level bulk actions (`Confirm order`, `Out for delivery`, `Delivered`), see per-package payment/settlement state
 - **Seller payouts**: eligible delivered earnings (net of commission), record payouts with method/reference/note, payout history, edit seller commission rate
 - Delivery slot management, review moderation
 - Weekly discount management (direct create, approve/reject seller requests, pause/resume, delete)
@@ -246,8 +246,9 @@ Modules: `auth`, `seller`, `category`, `product`, `cart`, `order`, `payout`, `ad
 |---|---|
 | Delivery fee | ৳50; free when subtotal ≥ ৳1000 |
 | Seller commission | Per-seller `commissionRate` (default 10%), computed on discounted subtotal |
-| Delivery flow | Seller: `PLACED → CONFIRMED → PACKING → READY`; Admin delivery team: `READY → OUT_FOR_DELIVERY → DELIVERED` plus order-level bulk actions (`CONFIRM`, `OUT_FOR_DELIVERY`, `DELIVERED`) that update all store packages together without waiting for seller READY |
+| Delivery flow | Seller order view is read-only (no status update API). Admin delivery team controls the full path `PLACED → CONFIRMED → PACKING → READY → OUT_FOR_DELIVERY → DELIVERED` / cancel, plus order-level bulk actions (`CONFIRM`, `OUT_FOR_DELIVERY`, `DELIVERED`) that update all store packages together without waiting for seller READY |
 | Parent order status | All packages delivered/cancelled → `DELIVERED`; all cancelled → `CANCELLED`; otherwise least-advanced active package status |
+| Seller payouts | Weekly admin settlement via `/payout/admin/pay` (bKash/Nagad/Bank/Cash/Manual); only delivered packages after commission are payable |
 | Seller settlement | Delivered `SellerOrder` → payment marked `PAID` + settlement `ELIGIBLE`; admin payout marks it `PAID` with payout record |
 | Payout formula | `commissionAmount = round2(subtotal × commissionRate/100)`; `sellerEarning = round2(subtotal − commissionAmount)`; only delivered packages are payable |
 | Product listing | Auto-published (`APPROVED`) on seller create/update; admin can hide/show |

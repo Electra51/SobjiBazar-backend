@@ -93,25 +93,6 @@ const getSellerOrderById = catchAsync(async (req: Request, res: Response) => {
   });
 });
 
-const updateSellerOrderStatus = catchAsync(
-  async (req: Request, res: Response) => {
-    const { id } = req.params;
-    const payload = updateSellerOrderStatusSchema.parse(req.body);
-    const result = await OrderService.updateSellerOrderStatus(
-      req.user.userId,
-      id as string,
-      payload,
-    );
-
-    sendResponse(res, {
-      httpStatusCode: status.OK,
-      success: true,
-      message: "Seller order status updated successfully",
-      data: result,
-    });
-  },
-);
-
 const updateAdminSellerOrderStatus = catchAsync(
   async (req: Request, res: Response) => {
     const { id } = req.params;
@@ -180,7 +161,6 @@ export const OrderController = {
   cancelMyOrder,
   getSellerOrders,
   getSellerOrderById,
-  updateSellerOrderStatus,
   updateAdminSellerOrderStatus,
   updateAdminOrderStatusBulk,
   getAdminOrders,

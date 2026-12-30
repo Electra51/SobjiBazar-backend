@@ -640,7 +640,7 @@ stateDiagram-v2
   CANCELLED --> [*]
 ```
 
-- **Seller control:** seller updates their `SellerOrder` through `PATCH /order/seller/:id/status`: `PLACED → CONFIRMED → PACKING → READY`, or cancel while `PLACED/CONFIRMED/PACKING`. Once `READY`, the parcel is handed to the admin delivery team and can no longer be changed by the seller.
+- **Seller view:** seller order list/detail is **read-only** — seller sees which products customers bought (image, name, quantity, price), the current delivery status and their commission/earning. There is no seller status update endpoint; delivery is handled entirely by admin.
 - **Admin delivery control:** admin updates any seller package through `PATCH /order/admin/seller-orders/:id/status`: full path `PLACED → CONFIRMED → PACKING → READY → OUT_FOR_DELIVERY → DELIVERED`, and can cancel at `PLACED/CONFIRMED/PACKING/READY`. Only `OUT_FOR_DELIVERY → DELIVERED` is allowed after dispatch.
 - **Order-level admin bulk actions:** `PATCH /order/admin/:id/bulk-status {action: CONFIRM|OUT_FOR_DELIVERY|DELIVERED}` updates all active seller packages of the order together. `CONFIRM` moves `PLACED` packages to `CONFIRMED`; `OUT_FOR_DELIVERY` moves all active non-dispatched packages to `OUT_FOR_DELIVERY`; `DELIVERED` marks every active package delivered (payment `PAID`, settlement `ELIGIBLE`) and sets parent `DELIVERED`. Admin does not need to wait for sellers to mark READY — per-store actions remain for exceptions.
 - Cancelling a seller package restores stock for its items and notifies the customer (and seller when admin cancels).
@@ -658,7 +658,7 @@ stateDiagram-v2
 - Address list + create address (`AddressForm` → `POST /address`)
 - Delivery date + slots (`GET /delivery-slot?date=YYYY-MM-DD`) showing remaining capacity; slots fully booked disabled; "No preference" allowed
 - Order note; order summary with weekly savings; Place order → success redirect `/account/orders/:id?placed=1`
-- Customer orders list/detail (item images/names/prices, status, reviews) & cancel; seller orders list/detail with product images and prepare-status updates up to READY; admin orders list/detail with per-package delivery buttons, payment/settlement badges and payout reference
+- Customer orders list/detail (item images/names/prices, status, reviews) & cancel; seller orders list/detail read-only (product images/names/prices, delivery status, earning, payment/payout badges); admin orders list/detail with order-level bulk delivery actions, per-package exception buttons, payment/settlement badges and payout reference
 
 ### 10.4 Commission, earnings & seller payouts
 
@@ -674,7 +674,7 @@ stateDiagram-v2
    - Creates `SellerPayout` for the total `sellerEarning`
    - Marks those seller orders `settlementStatus = PAID`, `payoutId = payout.id`
    - Seller sees the payout entry and paid-out amount; double payout prevented by `payoutId = null` + `ELIGIBLE` filter
-5. Payout methods: `BKASH`, `NAGAD`, `BANK`, `CASH`, `MANUAL` (manual recording; no automated money transfer gateway yet).
+5. Payout methods: `BKASH`, `NAGAD`, `BANK`, `CASH`, `MANUAL` (manual recording; no automated money transfer gateway yet). Payout cycle is **weekly** — admin processes eligible balances each week.
 6. Commission rate is per-seller (`Seller.commissionRate`, default 10%) editable by admin (`PATCH /seller/:id {seller:{commissionRate}}`, 0–100); only delivered sales are settled.
 
 ---
@@ -765,7 +765,7 @@ Admin routes `/admin` (DashboardShell with sidebar) and API `/api/v1/admin`:
 - **Sellers**: list, view, update seller fields (including inline commission rate editing), soft delete seller (also deactivates/suspends linked user and deletes sessions)
 - **Categories**: add/edit/delete, upload image, active/inactive, sort order, parent category, product count; delete blocked if products exist
 - **Products**: visibility tabs All/Visible/Hidden; hide/show; feature/unfeature; brand fallback seller name
-- **Orders & delivery**: list/detail; admin delivery team updates each seller package (`CONFIRMED → PACKING → READY → OUT_FOR_DELIVERY → DELIVERED` or cancel), sees per-package payment + payout status; parent order shows partial statuses
+- **Orders & delivery**: list/detail; admin delivery team updates each seller package (`CONFIRMED → PACKING → READY → OUT_FOR_DELIVERY → DELIVERED` or cancel) or uses order-level bulk actions (`Confirm order`, `Out for delivery`, `Delivered`), sees per-package payment + payout status
 - **Seller payouts**: overview of payable/paid amounts, record payouts (method/reference/note), payout history
 - **Delivery slots**: create/edit/deactivate
 - **Reviews**: filter/publish/hide
@@ -877,10 +877,9 @@ Error envelope:
 | POST | `/order` | CUSTOMER/SELLER | `{addressId, note?, paymentMethod:'COD', deliverySlotId?, deliveryDate?}` — place split order |
 | GET | `/order?page&limit&status` | CUSTOMER/SELLER | Own orders paginated |
 | PATCH | `/order/:id/cancel` | CUSTOMER/SELLER | Cancel own PLACED/CONFIRMED order; restore stock; notify sellers |
-| GET | `/order/seller?page&limit&status` | SELLER | Own seller orders paginated |
-| GET | `/order/seller/:id` | SELLER | Own seller order detail |
-| PATCH | `/order/seller/:id/status` | SELLER | `{status: CONFIRMED|PACKING|READY|CANCELLED}` — seller can prepare up to READY and cancel before READY; cancel restores stock; syncs parent order; notifies customer |
-| GET | `/order/admin?page&limit&status&search` | ADMIN | All orders paginated (status includes partial statuses) |
+| GET | `/order/seller?page&limit&status` | SELLER | Own seller orders paginated (read-only; optional status filter for API use) |
+| GET | `/order/seller/:id` | SELLER | Own seller order detail (read-only products, delivery status, earning) |
+| GET | `/order/admin?page&limit&status&search` | ADMIN | All orders paginated |
 | PATCH | `/order/admin/seller-orders/:id/status` | ADMIN | `{status: CONFIRMED|PACKING|READY|OUT_FOR_DELIVERY|DELIVERED|CANCELLED}` — delivery team updates a seller package; delivering marks payment PAID + settlement ELIGIBLE; cancel restores stock; notifies customer + seller |
 | PATCH | `/order/admin/:id/bulk-status` | ADMIN | `{action: CONFIRM|OUT_FOR_DELIVERY|DELIVERED}` — order-level bulk update for all active seller packages; no need to wait for seller READY; notifies customer + sellers |
 | GET | `/order/admin/:id` | ADMIN | Any order detail |

@@ -191,30 +191,6 @@ const sellerOrderInclude = {
   },
 } as const;
 
-// Sellers confirm, pack and mark an order as ready for pickup. Delivery is
-// controlled by the admin delivery team from READY onwards.
-const sellerAllowedTransitions: Record<
-  SellerOrderStatus,
-  SellerOrderStatus[]
-> = {
-  [SellerOrderStatus.PLACED]: [
-    SellerOrderStatus.CONFIRMED,
-    SellerOrderStatus.CANCELLED,
-  ],
-  [SellerOrderStatus.CONFIRMED]: [
-    SellerOrderStatus.PACKING,
-    SellerOrderStatus.CANCELLED,
-  ],
-  [SellerOrderStatus.PACKING]: [
-    SellerOrderStatus.READY,
-    SellerOrderStatus.CANCELLED,
-  ],
-  [SellerOrderStatus.READY]: [],
-  [SellerOrderStatus.OUT_FOR_DELIVERY]: [],
-  [SellerOrderStatus.DELIVERED]: [],
-  [SellerOrderStatus.CANCELLED]: [],
-};
-
 // Admin delivery team manages the complete fulfilment path.
 const adminAllowedTransitions: Record<
   SellerOrderStatus,
@@ -819,29 +795,12 @@ const getSellerOrderById = async (userId: string, sellerOrderId: string) => {
   return withImages;
 };
 
-type OrderStatusActor = "SELLER" | "ADMIN";
-
-const updateSellerOrderStatusInternal = async (
-  actor: OrderStatusActor,
-  userId: string | null,
+const updateAdminSellerOrderStatusInternal = async (
   sellerOrderId: string,
   payload: IUpdateSellerOrderStatusPayload,
 ) => {
-  let sellerIdFilter: string | undefined;
-
-  if (actor === "SELLER") {
-    if (!userId) {
-      throw new AppError(401, "Unauthorized");
-    }
-    const seller = await getSellerForUser(userId);
-    sellerIdFilter = seller.id;
-  }
-
   const sellerOrder = await prisma.sellerOrder.findFirst({
-    where: {
-      id: sellerOrderId,
-      ...(sellerIdFilter ? { sellerId: sellerIdFilter } : {}),
-    },
+    where: { id: sellerOrderId },
     include: {
       items: true,
       seller: { select: { userId: true } },
@@ -857,20 +816,14 @@ const updateSellerOrderStatusInternal = async (
   });
 
   if (!sellerOrder) {
-    throw new AppError(
-      404,
-      actor === "SELLER" ? "Seller order not found" : "Order package not found",
-    );
+    throw new AppError(404, "Order package not found");
   }
 
   if (sellerOrder.order.status === OrderStatus.CANCELLED) {
     throw new AppError(409, "Order is already cancelled");
   }
 
-  const transitions =
-    actor === "ADMIN" ? adminAllowedTransitions : sellerAllowedTransitions;
-
-  if (!transitions[sellerOrder.status].includes(payload.status)) {
+  if (!adminAllowedTransitions[sellerOrder.status].includes(payload.status)) {
     throw new AppError(
       400,
       `Cannot change status from ${sellerOrder.status} to ${payload.status}`,
@@ -935,7 +888,7 @@ const updateSellerOrderStatusInternal = async (
       });
     }
 
-    if (actor === "ADMIN" && sellerOrder.seller.userId) {
+    if (sellerOrder.seller.userId) {
       notifications.push({
         userId: sellerOrder.seller.userId,
         type: NotificationType.ORDER_STATUS,
@@ -964,30 +917,12 @@ const updateSellerOrderStatusInternal = async (
   return withImages;
 };
 
-const updateSellerOrderStatus = async (
-  userId: string,
-  sellerOrderId: string,
-  payload: IUpdateSellerOrderStatusPayload,
-) => {
-  return updateSellerOrderStatusInternal(
-    "SELLER",
-    userId,
-    sellerOrderId,
-    payload,
-  );
-};
-
 const updateAdminSellerOrderStatus = async (
-  adminUserId: string,
+  _adminUserId: string,
   sellerOrderId: string,
   payload: IUpdateSellerOrderStatusPayload,
 ) => {
-  return updateSellerOrderStatusInternal(
-    "ADMIN",
-    adminUserId,
-    sellerOrderId,
-    payload,
-  );
+  return updateAdminSellerOrderStatusInternal(sellerOrderId, payload);
 };
 
 const adminBulkActionStatus: Record<
@@ -1008,11 +943,6 @@ const adminBulkActionLabel: Record<
   DELIVERED: "delivered",
 };
 
-/**
- * Order-level delivery actions for admin. Updates every active seller package
- * together so the admin does not have to click store-by-store, and can still
- * deliver even if a seller has not moved their package to READY.
- */
 const updateAdminOrderStatusBulk = async (
   orderId: string,
   payload: IAdminBulkOrderStatusPayload,
@@ -1210,7 +1140,6 @@ export const OrderService = {
   cancelMyOrder,
   getSellerOrders,
   getSellerOrderById,
-  updateSellerOrderStatus,
   updateAdminSellerOrderStatus,
   updateAdminOrderStatusBulk,
   getAdminOrders,
