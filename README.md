@@ -1,4 +1,4 @@
-# Sobji Bazar — Multi-Vendor Grocery Marketplace (Backend)
+# Pachmisheli — Multi-Vendor Grocery Marketplace (Backend)
 
 Production-style REST API for **Sobji Bazar**, a multi-vendor grocery marketplace where customers shop fresh groceries from local sellers, and sellers manage stores, products, orders, and weekly offers from their own dashboard.
 
