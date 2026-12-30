@@ -246,8 +246,8 @@ Modules: `auth`, `seller`, `category`, `product`, `cart`, `order`, `payout`, `ad
 |---|---|
 | Delivery fee | ৳50; free when subtotal ≥ ৳1000 |
 | Seller commission | Per-seller `commissionRate` (default 10%), computed on discounted subtotal |
-| Delivery flow | Seller: `PLACED → CONFIRMED → PACKING → READY`; Admin delivery team: `READY → OUT_FOR_DELIVERY → DELIVERED` (admin can also cancel before delivery) |
-| Partial orders | Multi-seller parent order becomes `PARTIALLY_DELIVERED` / `PARTIALLY_CANCELLED` when some packages finish first |
+| Delivery flow | Seller: `PLACED → CONFIRMED → PACKING → READY`; Admin delivery team: `READY → OUT_FOR_DELIVERY → DELIVERED` plus order-level bulk actions (`CONFIRM`, `OUT_FOR_DELIVERY`, `DELIVERED`) that update all store packages together without waiting for seller READY |
+| Parent order status | All packages delivered/cancelled → `DELIVERED`; all cancelled → `CANCELLED`; otherwise least-advanced active package status |
 | Seller settlement | Delivered `SellerOrder` → payment marked `PAID` + settlement `ELIGIBLE`; admin payout marks it `PAID` with payout record |
 | Payout formula | `commissionAmount = round2(subtotal × commissionRate/100)`; `sellerEarning = round2(subtotal − commissionAmount)`; only delivered packages are payable |
 | Product listing | Auto-published (`APPROVED`) on seller create/update; admin can hide/show |

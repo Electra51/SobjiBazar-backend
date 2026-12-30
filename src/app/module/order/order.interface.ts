@@ -7,8 +7,6 @@ const orderStatusValues = [
   "OUT_FOR_DELIVERY",
   "DELIVERED",
   "COMPLETED",
-  "PARTIALLY_DELIVERED",
-  "PARTIALLY_CANCELLED",
   "CANCELLED",
 ] as const;
 
@@ -68,10 +66,17 @@ export const updateSellerOrderStatusSchema = z.object({
   ]),
 });
 
+export const adminBulkOrderStatusSchema = z.object({
+  action: z.enum(["CONFIRM", "OUT_FOR_DELIVERY", "DELIVERED"]),
+});
+
 export type IPlaceOrderPayload = z.infer<typeof placeOrderSchema>;
 export type IListOrdersQuery = z.infer<typeof listOrdersSchema>;
 export type IListSellerOrdersQuery = z.infer<typeof listSellerOrdersSchema>;
 export type IListAdminOrdersQuery = z.infer<typeof listAdminOrdersSchema>;
 export type IUpdateSellerOrderStatusPayload = z.infer<
   typeof updateSellerOrderStatusSchema
+>;
+export type IAdminBulkOrderStatusPayload = z.infer<
+  typeof adminBulkOrderStatusSchema
 >;

@@ -318,7 +318,7 @@ erDiagram
 - `DietaryType`: `VEG`, `NON_VEG`, `EGG`
 - `Gender`: `MALE`, `FEMALE`, `OTHER`
 - `ProductUnit`: `KG`, `GRAM`, `PIECE`, `PACK`, `LITRE`, `ML`
-- `OrderStatus`: `PLACED`, `CONFIRMED`, `PACKING`, `OUT_FOR_DELIVERY`, `DELIVERED`, `COMPLETED`, `PARTIALLY_DELIVERED`, `PARTIALLY_CANCELLED`, `CANCELLED`
+- `OrderStatus`: `PLACED`, `CONFIRMED`, `PACKING`, `OUT_FOR_DELIVERY`, `DELIVERED`, `COMPLETED`, `CANCELLED`
 - `SellerOrderStatus`: `PLACED`, `CONFIRMED`, `PACKING`, `READY`, `OUT_FOR_DELIVERY`, `DELIVERED`, `CANCELLED`
 - `SettlementStatus`: `PENDING`, `ELIGIBLE`, `PAID`
 - `ProductEventType`: `VIEW`, `CART_ADD`, `WISHLIST_ADD`
@@ -330,7 +330,7 @@ erDiagram
 
 Applied migrations (under `prisma/migrations/`):
 
-- Initial schema (phase0) → seller applications (phase1) → category/product (phase2) → cart/order (phase3) → reviews/notifications/delivery slots (phase4) → product information fields (phase5) → weekly discounts (phase6) → seller onboarding logo/store category (phase7) → banners (phase8) → banner gallery `images[]` (phase9) → product `isFeatured` (phase10) → product grocery attributes (phase11) → packingDate/shelfLife (phase11b) → product `isHiddenByAdmin` (phase12) → product tracking events `product_event` (phase13) → managed delivery + seller payouts `seller_payout` / settlement fields / partial order statuses (phase14).
+- Initial schema (phase0) → seller applications (phase1) → category/product (phase2) → cart/order (phase3) → reviews/notifications/delivery slots (phase4) → product information fields (phase5) → weekly discounts (phase6) → seller onboarding logo/store category (phase7) → banners (phase8) → banner gallery `images[]` (phase9) → product `isFeatured` (phase10) → product grocery attributes (phase11) → packingDate/shelfLife (phase11b) → product `isHiddenByAdmin` (phase12) → product tracking events `product_event` (phase13) → managed delivery + seller payouts `seller_payout` / settlement fields (phase14) → remove partial order statuses (phase15).
 
 Commands: `pnpm exec prisma migrate deploy` then `pnpm exec prisma generate`.
 
@@ -642,14 +642,12 @@ stateDiagram-v2
 
 - **Seller control:** seller updates their `SellerOrder` through `PATCH /order/seller/:id/status`: `PLACED → CONFIRMED → PACKING → READY`, or cancel while `PLACED/CONFIRMED/PACKING`. Once `READY`, the parcel is handed to the admin delivery team and can no longer be changed by the seller.
 - **Admin delivery control:** admin updates any seller package through `PATCH /order/admin/seller-orders/:id/status`: full path `PLACED → CONFIRMED → PACKING → READY → OUT_FOR_DELIVERY → DELIVERED`, and can cancel at `PLACED/CONFIRMED/PACKING/READY`. Only `OUT_FOR_DELIVERY → DELIVERED` is allowed after dispatch.
+- **Order-level admin bulk actions:** `PATCH /order/admin/:id/bulk-status {action: CONFIRM|OUT_FOR_DELIVERY|DELIVERED}` updates all active seller packages of the order together. `CONFIRM` moves `PLACED` packages to `CONFIRMED`; `OUT_FOR_DELIVERY` moves all active non-dispatched packages to `OUT_FOR_DELIVERY`; `DELIVERED` marks every active package delivered (payment `PAID`, settlement `ELIGIBLE`) and sets parent `DELIVERED`. Admin does not need to wait for sellers to mark READY — per-store actions remain for exceptions.
 - Cancelling a seller package restores stock for its items and notifies the customer (and seller when admin cancels).
 - **Delivered package:** `SellerOrder.status = DELIVERED` sets `paymentStatus = PAID`, `paymentCollectedAt = now`, `settlementStatus = ELIGIBLE` (COD collected on delivery; earnings become payable after commission).
 - **Parent `Order.status`** is recalculated by `syncOrderStatus`:
   - all packages CANCELLED → `CANCELLED` (`cancelledAt`)
-  - all packages DELIVERED → `DELIVERED` (`deliveredAt`, order `paymentStatus = PAID`)
-  - some DELIVERED + some CANCELLED, no active packages → `PARTIALLY_DELIVERED`
-  - at least one DELIVERED and some active → `PARTIALLY_DELIVERED`
-  - at least one CANCELLED and some active (none delivered) → `PARTIALLY_CANCELLED`
+  - all packages DELIVERED or CANCELLED → `DELIVERED` (`deliveredAt`, order `paymentStatus = PAID`)
   - otherwise least-advanced active package maps to `PLACED / CONFIRMED / PACKING / OUT_FOR_DELIVERY`
 - Customer can cancel whole own order (`PATCH /order/:id/cancel`) only when order is `PLACED` or `CONFIRMED` and no package has been delivered; restores stock, marks packages + order `CANCELLED`.
 - Status updates notify customer in-app + email; admin delivery updates also notify the seller.
@@ -884,6 +882,7 @@ Error envelope:
 | PATCH | `/order/seller/:id/status` | SELLER | `{status: CONFIRMED|PACKING|READY|CANCELLED}` — seller can prepare up to READY and cancel before READY; cancel restores stock; syncs parent order; notifies customer |
 | GET | `/order/admin?page&limit&status&search` | ADMIN | All orders paginated (status includes partial statuses) |
 | PATCH | `/order/admin/seller-orders/:id/status` | ADMIN | `{status: CONFIRMED|PACKING|READY|OUT_FOR_DELIVERY|DELIVERED|CANCELLED}` — delivery team updates a seller package; delivering marks payment PAID + settlement ELIGIBLE; cancel restores stock; notifies customer + seller |
+| PATCH | `/order/admin/:id/bulk-status` | ADMIN | `{action: CONFIRM|OUT_FOR_DELIVERY|DELIVERED}` — order-level bulk update for all active seller packages; no need to wait for seller READY; notifies customer + sellers |
 | GET | `/order/admin/:id` | ADMIN | Any order detail |
 | GET | `/order/:id` | CUSTOMER/SELLER | Own order detail by id |
 
@@ -1051,7 +1050,6 @@ Order and data source:
 | Commission | `commissionAmount = round2(groupSubtotal * seller.commissionRate / 100)`; `sellerEarning = round2(groupSubtotal - commissionAmount)`; commission on discounted subtotal |
 | Seller settlement | Delivered package → `paymentStatus=PAID`, `settlementStatus=ELIGIBLE`; admin payout `POST /payout/admin/pay` creates `SellerPayout` and marks packages `PAID` (payoutId set); cancelled packages never payable |
 | Delivery ownership | Seller: prepare up to `READY` (can cancel before READY); Admin delivery team: `READY → OUT_FOR_DELIVERY → DELIVERED` / cancel before dispatch |
-| Partial delivery | Parent order `PARTIALLY_DELIVERED` when at least one package delivered and others active/cancelled; `PARTIALLY_CANCELLED` when some cancelled and rest active |
 | Weekly discount | percentage `price * (1 - value/100)` or fixed `price - value`; clamp min 0; round 2 |
 | Weekly discount limits | percentage ≤ 90; fixed < lowest active variant raw price; end > start and > now; no overlapping PENDING/APPROVED active offer |
 | Product variant | exactly one variant allowed through API; `isDefault` forced true; price > 0; MRP optional and ≥ price; stock integer ≥ 0 |

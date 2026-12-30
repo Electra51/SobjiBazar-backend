@@ -3,6 +3,7 @@ import status from "http-status";
 import { catchAsync } from "../../shared/catchAsync.js";
 import { sendResponse } from "../../shared/sendResponse.js";
 import {
+  adminBulkOrderStatusSchema,
   listAdminOrdersSchema,
   listOrdersSchema,
   listSellerOrdersSchema,
@@ -130,6 +131,24 @@ const updateAdminSellerOrderStatus = catchAsync(
   },
 );
 
+const updateAdminOrderStatusBulk = catchAsync(
+  async (req: Request, res: Response) => {
+    const { id } = req.params;
+    const payload = adminBulkOrderStatusSchema.parse(req.body);
+    const result = await OrderService.updateAdminOrderStatusBulk(
+      id as string,
+      payload,
+    );
+
+    sendResponse(res, {
+      httpStatusCode: status.OK,
+      success: true,
+      message: "Order status updated successfully",
+      data: result,
+    });
+  },
+);
+
 const getAdminOrders = catchAsync(async (req: Request, res: Response) => {
   const query = listAdminOrdersSchema.parse(req.query);
   const result = await OrderService.getAdminOrders(query);
@@ -163,6 +182,7 @@ export const OrderController = {
   getSellerOrderById,
   updateSellerOrderStatus,
   updateAdminSellerOrderStatus,
+  updateAdminOrderStatusBulk,
   getAdminOrders,
   getAdminOrderById,
 };

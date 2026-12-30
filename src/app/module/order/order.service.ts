@@ -19,6 +19,7 @@ import {
   pickActiveOffer,
 } from "../weekly-discount/weekly-discount.utils.js";
 import {
+  IAdminBulkOrderStatusPayload,
   IListAdminOrdersQuery,
   IListOrdersQuery,
   IListSellerOrdersQuery,
@@ -280,35 +281,25 @@ const syncOrderStatus = async (
   }
 
   const statuses = sellerOrders.map((sellerOrder) => sellerOrder.status);
-  const deliveredCount = statuses.filter(
-    (status) => status === SellerOrderStatus.DELIVERED,
-  ).length;
-  const cancelledCount = statuses.filter(
-    (status) => status === SellerOrderStatus.CANCELLED,
-  ).length;
-  const activeStatuses: SellerOrderStatus[] = statuses.filter(
-    (status) =>
-      status !== SellerOrderStatus.CANCELLED &&
-      status !== SellerOrderStatus.DELIVERED,
-  );
-
   let nextStatus: OrderStatus;
 
-  if (cancelledCount === statuses.length) {
+  if (statuses.every((status) => status === SellerOrderStatus.CANCELLED)) {
     nextStatus = OrderStatus.CANCELLED;
-  } else if (deliveredCount === statuses.length) {
+  } else if (
+    statuses.every(
+      (status) =>
+        status === SellerOrderStatus.DELIVERED ||
+        status === SellerOrderStatus.CANCELLED,
+    )
+  ) {
     nextStatus = OrderStatus.DELIVERED;
-  } else if (activeStatuses.length === 0) {
-    // Some packages delivered and some cancelled.
-    nextStatus =
-      deliveredCount > 0
-        ? OrderStatus.PARTIALLY_DELIVERED
-        : OrderStatus.CANCELLED;
-  } else if (deliveredCount > 0) {
-    nextStatus = OrderStatus.PARTIALLY_DELIVERED;
-  } else if (cancelledCount > 0) {
-    nextStatus = OrderStatus.PARTIALLY_CANCELLED;
   } else {
+    const activeStatuses: SellerOrderStatus[] = statuses.filter(
+      (status) =>
+        status !== SellerOrderStatus.CANCELLED &&
+        status !== SellerOrderStatus.DELIVERED,
+    );
+
     const progression: SellerOrderStatus[] = [
       SellerOrderStatus.PLACED,
       SellerOrderStatus.CONFIRMED,
@@ -999,6 +990,177 @@ const updateAdminSellerOrderStatus = async (
   );
 };
 
+const adminBulkActionStatus: Record<
+  IAdminBulkOrderStatusPayload["action"],
+  SellerOrderStatus
+> = {
+  CONFIRM: SellerOrderStatus.CONFIRMED,
+  OUT_FOR_DELIVERY: SellerOrderStatus.OUT_FOR_DELIVERY,
+  DELIVERED: SellerOrderStatus.DELIVERED,
+};
+
+const adminBulkActionLabel: Record<
+  IAdminBulkOrderStatusPayload["action"],
+  string
+> = {
+  CONFIRM: "confirmed",
+  OUT_FOR_DELIVERY: "out for delivery",
+  DELIVERED: "delivered",
+};
+
+/**
+ * Order-level delivery actions for admin. Updates every active seller package
+ * together so the admin does not have to click store-by-store, and can still
+ * deliver even if a seller has not moved their package to READY.
+ */
+const updateAdminOrderStatusBulk = async (
+  orderId: string,
+  payload: IAdminBulkOrderStatusPayload,
+) => {
+  const order = await prisma.order.findUnique({
+    where: { id: orderId },
+    include: {
+      customer: { select: { userId: true, email: true } },
+      sellerOrders: {
+        include: { seller: { select: { userId: true } } },
+      },
+    },
+  });
+
+  if (!order) {
+    throw new AppError(404, "Order not found");
+  }
+
+  if (order.status === OrderStatus.CANCELLED) {
+    throw new AppError(409, "Order is already cancelled");
+  }
+
+  const activeStatuses = order.sellerOrders.filter(
+    (sellerOrder) =>
+      sellerOrder.status !== SellerOrderStatus.DELIVERED &&
+      sellerOrder.status !== SellerOrderStatus.CANCELLED,
+  );
+
+  const targets = order.sellerOrders.filter((sellerOrder) => {
+    if (payload.action === "CONFIRM") {
+      return sellerOrder.status === SellerOrderStatus.PLACED;
+    }
+
+    if (payload.action === "OUT_FOR_DELIVERY") {
+      return (
+        sellerOrder.status !== SellerOrderStatus.DELIVERED &&
+        sellerOrder.status !== SellerOrderStatus.CANCELLED &&
+        sellerOrder.status !== SellerOrderStatus.OUT_FOR_DELIVERY
+      );
+    }
+
+    return (
+      sellerOrder.status !== SellerOrderStatus.DELIVERED &&
+      sellerOrder.status !== SellerOrderStatus.CANCELLED
+    );
+  });
+
+  if (targets.length === 0) {
+    if (
+      payload.action === "OUT_FOR_DELIVERY" &&
+      activeStatuses.length > 0 &&
+      activeStatuses.every(
+        (sellerOrder) =>
+          sellerOrder.status === SellerOrderStatus.OUT_FOR_DELIVERY,
+      )
+    ) {
+      return order;
+    }
+
+    throw new AppError(
+      409,
+      payload.action === "CONFIRM"
+        ? "No placed packages are waiting for confirmation"
+        : payload.action === "OUT_FOR_DELIVERY"
+          ? "No packages are ready to be dispatched"
+          : "No active packages are left to deliver",
+    );
+  }
+
+  const nextStatus = adminBulkActionStatus[payload.action];
+  const targetIds = targets.map((sellerOrder) => sellerOrder.id);
+  const deliveredAt = new Date();
+
+  const updatedOrder = await prisma.$transaction(
+    async (tx) => {
+      await tx.sellerOrder.updateMany({
+        where: { id: { in: targetIds } },
+        data: {
+          status: nextStatus,
+          ...(nextStatus === SellerOrderStatus.DELIVERED
+            ? {
+                paymentStatus: PaymentStatus.PAID,
+                paymentCollectedAt: deliveredAt,
+                settlementStatus: SettlementStatus.ELIGIBLE,
+              }
+            : {}),
+        },
+      });
+
+      await syncOrderStatus(tx, orderId);
+
+      return tx.order.findUniqueOrThrow({
+        where: { id: orderId },
+        include: orderInclude,
+      });
+    },
+    { timeout: 30_000 },
+  );
+
+  try {
+    const notifications = [];
+
+    if (order.customer.userId) {
+      notifications.push({
+        userId: order.customer.userId,
+        type: NotificationType.ORDER_STATUS,
+        title: "Order status updated",
+        message: `Order ${order.orderNumber} is ${adminBulkActionLabel[payload.action]}.`,
+        data: { orderId },
+      });
+    }
+
+    const sellerUserIds = [
+      ...new Set(
+        order.sellerOrders
+          .map((sellerOrder) => sellerOrder.seller.userId)
+          .filter((userId): userId is string => Boolean(userId)),
+      ),
+    ];
+
+    for (const sellerUserId of sellerUserIds) {
+      notifications.push({
+        userId: sellerUserId,
+        type: NotificationType.ORDER_STATUS,
+        title: "Order status updated by delivery team",
+        message: `Order ${order.orderNumber} is ${adminBulkActionLabel[payload.action]}.`,
+        data: { orderId },
+      });
+    }
+
+    if (notifications.length > 0) {
+      await createNotifications(notifications);
+    }
+
+    if (order.customer.email) {
+      sendNotificationEmail(
+        order.customer.email,
+        "Order status updated",
+        `Order ${order.orderNumber} is ${adminBulkActionLabel[payload.action]}.`,
+      );
+    }
+  } catch (error) {
+    console.error("Order status notification failed", error);
+  }
+
+  return updatedOrder;
+};
+
 const getAdminOrders = async (query: IListAdminOrdersQuery) => {
   const { page, limit, status: orderStatus, search } = query;
 
@@ -1050,6 +1212,7 @@ export const OrderService = {
   getSellerOrderById,
   updateSellerOrderStatus,
   updateAdminSellerOrderStatus,
+  updateAdminOrderStatusBulk,
   getAdminOrders,
   getAdminOrderById,
 };

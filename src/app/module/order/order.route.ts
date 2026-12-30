@@ -42,6 +42,11 @@ router.patch(
   checkAuth(Role.ADMIN),
   OrderController.updateAdminSellerOrderStatus,
 );
+router.patch(
+  "/admin/:id/bulk-status",
+  checkAuth(Role.ADMIN),
+  OrderController.updateAdminOrderStatusBulk,
+);
 router.get(
   "/admin/:id",
   checkAuth(Role.ADMIN),
