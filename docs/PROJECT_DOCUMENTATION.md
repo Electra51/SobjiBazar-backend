@@ -293,10 +293,12 @@ erDiagram
 | `Product` | Name/slug, description + specs + benefits + instructions + details + brand + grocery attributes (storageType/temperature, expiry, cutType, sourceFarm, packingDate, shelfLife, dietaryType, isHalal, ingredients, allergenInfo, nutritionInfo, volume, sugarContent, fragrance, safetyWarning, returnPolicy), `lowStockThreshold` (default 5), status, `isFeatured`, `isHiddenByAdmin`, `isActive`, soft delete |
 | `ProductVariant` | Single default variant: label, unit, price, mrp, stock, sku, isDefault always true, isActive |
 | `ProductImage` | Cloudinary URL, isPrimary, sortOrder |
+| `ProductEvent` | Trending signal event: type `VIEW`/`CART_ADD`/`WISHLIST_ADD`; optional productId/userId; createdAt |
 | `Cart` / `CartItem` | One cart per customer; items unique by (cartId, variantId) |
 | `Address` | Full shipping fields, isDefault, soft delete |
 | `Order` | Order number, customer, shipping snapshot, subtotal/deliveryFee/discount/total, paymentMethod (COD), paymentStatus, status, delivery slot/date, timestamps |
-| `SellerOrder` | Per-seller split: status, subtotal, commissionRate, commissionAmount, sellerEarning |
+| `SellerOrder` | Per-seller split: status, subtotal, commissionRate, commissionAmount, sellerEarning, paymentStatus, paymentCollectedAt, settlementStatus, payoutId |
+| `SellerPayout` | Manual/bKash/Nagad/bank payout record to a seller: amount, method, reference, note, paidByUserId, paidAt; linked to settled seller orders |
 | `OrderItem` | Product/variant snapshot: productName, variantLabel, unit, unitPrice (effective), originalPrice, discountAmount, quantity, totalPrice; optional review |
 | `DeliverySlot` | Label, startTime/endTime (HH:mm), capacity, isActive, sortOrder |
 | `Review` | customer, product, orderItem (unique — one review per item), rating 1–5, comment, isVisible, sellerReply |
@@ -316,8 +318,10 @@ erDiagram
 - `DietaryType`: `VEG`, `NON_VEG`, `EGG`
 - `Gender`: `MALE`, `FEMALE`, `OTHER`
 - `ProductUnit`: `KG`, `GRAM`, `PIECE`, `PACK`, `LITRE`, `ML`
-- `OrderStatus`: `PLACED`, `CONFIRMED`, `PACKING`, `OUT_FOR_DELIVERY`, `DELIVERED`, `COMPLETED`, `CANCELLED`
+- `OrderStatus`: `PLACED`, `CONFIRMED`, `PACKING`, `OUT_FOR_DELIVERY`, `DELIVERED`, `COMPLETED`, `PARTIALLY_DELIVERED`, `PARTIALLY_CANCELLED`, `CANCELLED`
 - `SellerOrderStatus`: `PLACED`, `CONFIRMED`, `PACKING`, `READY`, `OUT_FOR_DELIVERY`, `DELIVERED`, `CANCELLED`
+- `SettlementStatus`: `PENDING`, `ELIGIBLE`, `PAID`
+- `ProductEventType`: `VIEW`, `CART_ADD`, `WISHLIST_ADD`
 - `PaymentMethod`: `COD`, `ONLINE` (only COD accepted in `placeOrderSchema` currently)
 - `PaymentStatus`: `PENDING`, `PAID`, `FAILED`, `REFUNDED`
 - `NotificationType`: `ORDER_PLACED`, `ORDER_STATUS`, `SELLER_APPLICATION`, `PRODUCT_STATUS`, `PRODUCT_REVIEW`, `REVIEW_REPLY`, `WEEKLY_DISCOUNT`, `SYSTEM`
@@ -326,7 +330,7 @@ erDiagram
 
 Applied migrations (under `prisma/migrations/`):
 
-- Initial schema (phase0) → seller applications (phase1) → category/product (phase2) → cart/order (phase3) → reviews/notifications/delivery slots (phase4) → product information fields (phase5) → weekly discounts (phase6) → seller onboarding logo/store category (phase7) → banners (phase8) → banner gallery `images[]` (phase9) → product `isFeatured` (phase10) → product grocery attributes (phase11) → packingDate/shelfLife (phase11b) → product `isHiddenByAdmin` (phase12).
+- Initial schema (phase0) → seller applications (phase1) → category/product (phase2) → cart/order (phase3) → reviews/notifications/delivery slots (phase4) → product information fields (phase5) → weekly discounts (phase6) → seller onboarding logo/store category (phase7) → banners (phase8) → banner gallery `images[]` (phase9) → product `isFeatured` (phase10) → product grocery attributes (phase11) → packingDate/shelfLife (phase11b) → product `isHiddenByAdmin` (phase12) → product tracking events `product_event` (phase13) → managed delivery + seller payouts `seller_payout` / settlement fields / partial order statuses (phase14).
 
 Commands: `pnpm exec prisma migrate deploy` then `pnpm exec prisma generate`.
 
@@ -618,7 +622,7 @@ Steps:
    - Clear customer's cart
 9. After commit: create notifications for customer + each seller (`ORDER_PLACED`), send order placed email to customer.
 
-### 10.2 Order statuses
+### 10.2 Order statuses (managed delivery)
 
 ```mermaid
 stateDiagram-v2
@@ -636,15 +640,19 @@ stateDiagram-v2
   CANCELLED --> [*]
 ```
 
-- Seller updates their `SellerOrder` via `PATCH /order/seller/:id/status {status}`; transitions validated by `allowedTransitions`
-- Cancelling a seller order restores stock for its items
-- Parent `Order.status` is recalculated automatically by `syncOrderStatus`:
-  - all seller orders CANCELLED → order CANCELLED
-  - all seller orders DELIVERED or CANCELLED → order DELIVERED (`deliveredAt`)
-  - otherwise least-advanced active seller order maps to `PLACED / CONFIRMED / PACKING / OUT_FOR_DELIVERY`
-- Customer can cancel own order (`PATCH /order/:id/cancel`) only when status is `PLACED` or `CONFIRMED`, no seller order has started packing/delivered; restores stock, marks seller orders + order CANCELLED, notifies sellers
-- Status updates notify customer in-app + email
-- Admin can view all orders (`GET /order/admin`, `GET /order/admin/:id`) but not modify status directly
+- **Seller control:** seller updates their `SellerOrder` through `PATCH /order/seller/:id/status`: `PLACED → CONFIRMED → PACKING → READY`, or cancel while `PLACED/CONFIRMED/PACKING`. Once `READY`, the parcel is handed to the admin delivery team and can no longer be changed by the seller.
+- **Admin delivery control:** admin updates any seller package through `PATCH /order/admin/seller-orders/:id/status`: full path `PLACED → CONFIRMED → PACKING → READY → OUT_FOR_DELIVERY → DELIVERED`, and can cancel at `PLACED/CONFIRMED/PACKING/READY`. Only `OUT_FOR_DELIVERY → DELIVERED` is allowed after dispatch.
+- Cancelling a seller package restores stock for its items and notifies the customer (and seller when admin cancels).
+- **Delivered package:** `SellerOrder.status = DELIVERED` sets `paymentStatus = PAID`, `paymentCollectedAt = now`, `settlementStatus = ELIGIBLE` (COD collected on delivery; earnings become payable after commission).
+- **Parent `Order.status`** is recalculated by `syncOrderStatus`:
+  - all packages CANCELLED → `CANCELLED` (`cancelledAt`)
+  - all packages DELIVERED → `DELIVERED` (`deliveredAt`, order `paymentStatus = PAID`)
+  - some DELIVERED + some CANCELLED, no active packages → `PARTIALLY_DELIVERED`
+  - at least one DELIVERED and some active → `PARTIALLY_DELIVERED`
+  - at least one CANCELLED and some active (none delivered) → `PARTIALLY_CANCELLED`
+  - otherwise least-advanced active package maps to `PLACED / CONFIRMED / PACKING / OUT_FOR_DELIVERY`
+- Customer can cancel whole own order (`PATCH /order/:id/cancel`) only when order is `PLACED` or `CONFIRMED` and no package has been delivered; restores stock, marks packages + order `CANCELLED`.
+- Status updates notify customer in-app + email; admin delivery updates also notify the seller.
 
 ### 10.3 Frontend checkout
 
@@ -652,7 +660,24 @@ stateDiagram-v2
 - Address list + create address (`AddressForm` → `POST /address`)
 - Delivery date + slots (`GET /delivery-slot?date=YYYY-MM-DD`) showing remaining capacity; slots fully booked disabled; "No preference" allowed
 - Order note; order summary with weekly savings; Place order → success redirect `/account/orders/:id?placed=1`
-- Customer orders list/detail & cancel; seller orders list/detail with status update; admin orders list/detail
+- Customer orders list/detail (item images/names/prices, status, reviews) & cancel; seller orders list/detail with product images and prepare-status updates up to READY; admin orders list/detail with per-package delivery buttons, payment/settlement badges and payout reference
+
+### 10.4 Commission, earnings & seller payouts
+
+1. At checkout each `SellerOrder` stores `commissionRate`, `commissionAmount = round2(subtotal × rate/100)` and `sellerEarning = round2(subtotal - commissionAmount)`.
+2. Seller earnings dashboard (`GET /payout/seller/summary`) aggregates **DELIVERED** packages:
+   - `deliveredOrders`, `unitsSold`, `grossSales`, `commissionTotal`, `netEarnings`
+   - `pendingPayout` / `pendingPackages` (delivered but not paid out)
+   - `paidOut` / `paidPackages`
+   - `inProgressOrders`, `cancelledOrders`, `topProducts` (units sold + gross sales per product), `payouts` history
+3. Admin payout console (`GET /payout/admin/overview`) lists sellers with eligible amount, eligible orders, commission retained, and paid-out totals.
+4. Admin records payout (`POST /payout/admin/pay {sellerId, method, reference?, note?}`):
+   - Transaction selects seller's `DELIVERED` orders with `settlementStatus = ELIGIBLE` and `payoutId = null`
+   - Creates `SellerPayout` for the total `sellerEarning`
+   - Marks those seller orders `settlementStatus = PAID`, `payoutId = payout.id`
+   - Seller sees the payout entry and paid-out amount; double payout prevented by `payoutId = null` + `ELIGIBLE` filter
+5. Payout methods: `BKASH`, `NAGAD`, `BANK`, `CASH`, `MANUAL` (manual recording; no automated money transfer gateway yet).
+6. Commission rate is per-seller (`Seller.commissionRate`, default 10%) editable by admin (`PATCH /seller/:id {seller:{commissionRate}}`, 0–100); only delivered sales are settled.
 
 ---
 
@@ -739,10 +764,11 @@ Admin routes `/admin` (DashboardShell with sidebar) and API `/api/v1/admin`:
 
 - **Overview**: counts users, customers, sellers, pendingSellerApplications, pendingProducts (legacy), hiddenProducts, approvedProducts, rejectedProducts, categories; recent pending seller applications; recent hidden products
 - **Seller applications**: filters by status; approve/reject with reason; details include logo, store info, category, trade license, NID, email verification
-- **Sellers**: list, view, update seller fields, soft delete seller (also deactivates/suspends linked user and deletes sessions)
+- **Sellers**: list, view, update seller fields (including inline commission rate editing), soft delete seller (also deactivates/suspends linked user and deletes sessions)
 - **Categories**: add/edit/delete, upload image, active/inactive, sort order, parent category, product count; delete blocked if products exist
 - **Products**: visibility tabs All/Visible/Hidden; hide/show; feature/unfeature; brand fallback seller name
-- **Orders**: list/detail read-only
+- **Orders & delivery**: list/detail; admin delivery team updates each seller package (`CONFIRMED → PACKING → READY → OUT_FOR_DELIVERY → DELIVERED` or cancel), sees per-package payment + payout status; parent order shows partial statuses
+- **Seller payouts**: overview of payable/paid amounts, record payouts (method/reference/note), payout history
 - **Delivery slots**: create/edit/deactivate
 - **Reviews**: filter/publish/hide
 - **Weekly discounts**: create/approve/reject/pause/resume/delete
@@ -855,8 +881,9 @@ Error envelope:
 | PATCH | `/order/:id/cancel` | CUSTOMER/SELLER | Cancel own PLACED/CONFIRMED order; restore stock; notify sellers |
 | GET | `/order/seller?page&limit&status` | SELLER | Own seller orders paginated |
 | GET | `/order/seller/:id` | SELLER | Own seller order detail |
-| PATCH | `/order/seller/:id/status` | SELLER | `{status: CONFIRMED|PACKING|READY|OUT_FOR_DELIVERY|DELIVERED|CANCELLED}` allowed transitions; cancel restores stock; syncs parent order; notifies customer |
-| GET | `/order/admin?page&limit&status&search` | ADMIN | All orders paginated |
+| PATCH | `/order/seller/:id/status` | SELLER | `{status: CONFIRMED|PACKING|READY|CANCELLED}` — seller can prepare up to READY and cancel before READY; cancel restores stock; syncs parent order; notifies customer |
+| GET | `/order/admin?page&limit&status&search` | ADMIN | All orders paginated (status includes partial statuses) |
+| PATCH | `/order/admin/seller-orders/:id/status` | ADMIN | `{status: CONFIRMED|PACKING|READY|OUT_FOR_DELIVERY|DELIVERED|CANCELLED}` — delivery team updates a seller package; delivering marks payment PAID + settlement ELIGIBLE; cancel restores stock; notifies customer + seller |
 | GET | `/order/admin/:id` | ADMIN | Any order detail |
 | GET | `/order/:id` | CUSTOMER/SELLER | Own order detail by id |
 
@@ -939,6 +966,14 @@ Banner validation: `type` HERO_SLIDE/PROMO_CARD; `theme` dark/light/blue/pink/gr
 | GET | `/admin/users?page&limit&role&status&search` | ADMIN | Paginated users (no deleted), search name/email |
 | PATCH | `/admin/users/:id/status` | ADMIN | `{status: ACTIVE|SUSPENDED}`; suspending deletes sessions; cannot change own status |
 
+### 14.14 Payout (`/payout`)
+
+| Method | Endpoint | Access | Body / Notes |
+|---|---|---|---|
+| GET | `/payout/seller/summary` | SELLER | Delivered sales/earnings summary (`unitsSold`, `grossSales`, `commissionTotal`, `netEarnings`, `pendingPayout`, `paidOut`), top products, payout history |
+| GET | `/payout/admin/overview` | ADMIN | Sellers with eligible/paid amounts + recent payouts + totals |
+| POST | `/payout/admin/pay` | ADMIN | `{sellerId, method: BKASH|NAGAD|BANK|CASH|MANUAL, reference?, note?}` — create payout for all eligible delivered packages |
+
 ---
 
 ## 15. Frontend Architecture
@@ -950,12 +985,12 @@ Next.js 16 App Router (`src/app/`), React 19, TypeScript, Tailwind CSS v4, shadc
 - **`(storefront)`** — layout: `TopLocationBar`, `Header`, `HeaderTwo`, `<main>`, `Footer`
   - `/` homepage, `/shop`, `/category/[slug]`, `/product/[slug]`, `/food-details/[id]` (legacy alias), `/allFoods/[category]`
   - `/cart`, `/checkout`, `/wishlist`, `/weekly-discount`
-  - `/account`, `/account/orders`, `/account/orders/[id]`, `/account/addresses`
   - `/about`, `/contact`
 - **`(auth)`** — centered layout without navbar/footer: `/login`, `/register`, `/verify-email`, `/forgot-password`, `/reset-password`, `/become-seller`
 - **`(dashboard)`** — `DashboardShell` (sidebar + topbar, `h-screen` with scrollable main, RBAC guard):
-  - Seller: `/seller` overview, `/seller/products`, `/seller/products/new`, `/seller/products/[id]`, `/seller/orders`, `/seller/orders/[id]`, `/seller/reviews`, `/seller/offers`, `/seller/store`, `/seller/profile`
-  - Admin: `/admin` overview, `/admin/seller-applications`, `/admin/sellers`, `/admin/categories`, `/admin/banners`, `/admin/products`, `/admin/orders`, `/admin/orders/[id]`, `/admin/delivery-slots`, `/admin/weekly-discounts`, `/admin/reviews`, `/admin/users`, `/admin/profile`
+  - Customer: `/account` overview (earnings-style stats, recent orders, delivery address, account details), `/account/orders`, `/account/orders/[id]` (item review slot for delivered items), `/account/reviews`, `/account/addresses`
+  - Seller: `/seller` overview (sales/earnings cards + products/orders/reviews/commission), `/seller/products`, `/seller/products/new`, `/seller/products/[id]`, `/seller/orders`, `/seller/orders/[id]`, `/seller/payouts`, `/seller/reviews`, `/seller/offers`, `/seller/store`, `/seller/profile`
+  - Admin: `/admin` overview, `/admin/seller-applications`, `/admin/sellers`, `/admin/categories`, `/admin/banners`, `/admin/products`, `/admin/orders`, `/admin/orders/[id]`, `/admin/payouts`, `/admin/delivery-slots`, `/admin/weekly-discounts`, `/admin/reviews`, `/admin/users`, `/admin/profile`
 
 ### 15.2 Core frontend infrastructure
 
@@ -976,10 +1011,10 @@ Order and data source:
 |---|---|---|---|
 | 1 | Hero + 3 promo cards | `Hero`, `HeroCarousel`, `PromoBannerCard` | `GET /banner` (heroSlides + promoCards) + `GET /product/lowest-price`; promo cards use `price` or dynamic lowest price; wide card supports gallery carousel |
 | 2 | Top categories | `CategorySection` | `GET /category/top?limit=6` |
-| 3 | Featured Products + Best Selling | `TopRatedSection` → `TopRatedProducts` | `GET /product?featured=true&limit=5` (1 big + 4 grid); fallback top-rated latest; Best Selling = latest sorted by reviewCount/rating top 5 |
-| 4 | Trending Products + deal banner | `ThirdSection` | latest products; WishlistButton; static deal banner |
-| 5 | Recommended for you | `RecommendedSection` → `RecommendedRail` | latest 12 products |
-| 6 | Deal Of The Week | `DealOfWeekSection` | latest 12, discounted-first sort; countdown to Sunday; featured + 2×3 grid |
+| 3 | Featured Products + Best Selling | `TopRatedSection` → `TopRatedProducts` | Featured: admin `isFeatured` (`GET /product?featured=true&limit=5`), fallback highest rated. Best Selling: `GET /product/best-selling?limit=5` — last 30 days non-cancelled order quantity, max 2 per category, `soldCount` badge, rating fallback |
+| 4 | Trending Products | `ThirdSection` | `GET /product/trending?limit=8` — last 7-day sales vs previous week, views, wishlist adds, cart adds, recent reviews, new-arrival boost; fallback popular products |
+| 5 | Fresh & Juicy Fruits | `RecommendedSection` → `RecommendedRail` | Fresh Fruits category newest 12 (fruit section replacing old Recommended for you) |
+| 6 | Deal Of The Week | `DealOfWeekSection` | up to 3 products (highest discounts, excluding beverage deals), `deal.jpeg` banner + countdown; products beside banner |
 | 7 | 100% Natural Product Here | `SecondSection` | Static promotional banner using `/meat-fish.png` |
 | 8 | Spice Up Your Cooking Game | `SpiceSection` | `GET /product?categoryId=<spices-masala category>&limit=12`; hides when empty |
 | 9 | Frozen Foods | `FrozenFoodsSection` | category `frozen-foods` latest 8; hides when empty; snowflake/Keep Frozen accent |
@@ -1014,6 +1049,9 @@ Order and data source:
 | Free delivery threshold | ৳1000 |
 | Order number | `SB-YYYYMMDD-XXXXXX` random 6 chars |
 | Commission | `commissionAmount = round2(groupSubtotal * seller.commissionRate / 100)`; `sellerEarning = round2(groupSubtotal - commissionAmount)`; commission on discounted subtotal |
+| Seller settlement | Delivered package → `paymentStatus=PAID`, `settlementStatus=ELIGIBLE`; admin payout `POST /payout/admin/pay` creates `SellerPayout` and marks packages `PAID` (payoutId set); cancelled packages never payable |
+| Delivery ownership | Seller: prepare up to `READY` (can cancel before READY); Admin delivery team: `READY → OUT_FOR_DELIVERY → DELIVERED` / cancel before dispatch |
+| Partial delivery | Parent order `PARTIALLY_DELIVERED` when at least one package delivered and others active/cancelled; `PARTIALLY_CANCELLED` when some cancelled and rest active |
 | Weekly discount | percentage `price * (1 - value/100)` or fixed `price - value`; clamp min 0; round 2 |
 | Weekly discount limits | percentage ≤ 90; fixed < lowest active variant raw price; end > start and > now; no overlapping PENDING/APPROVED active offer |
 | Product variant | exactly one variant allowed through API; `isDefault` forced true; price > 0; MRP optional and ≥ price; stock integer ≥ 0 |
@@ -1022,10 +1060,10 @@ Order and data source:
 | Product visibility | auto-published APPROVED; hidden if `isHiddenByAdmin` or `!isActive` or deleted/category/seller inactive; hidden product cannot be featured |
 | Feature limit on homepage | up to 5 featured products (1 big + 4 small), fallback top-rated latest |
 | Cart merge | quantities merge existing + guest; clamped to `min(99, variant.stock)`; unavailable items skipped |
-| Order cancellation | customer: only PLACED/CONFIRMED and no delivered seller orders; seller: allowed transitions; cancels restore stock |
+| Order cancellation | customer: only PLACED/CONFIRMED and no delivered seller orders; seller: up to PACKING (admin can cancel READY); cancel restores stock |
 | Delivery slot | capacity checked per date against non-cancelled orders; full slots disabled in checkout |
 | Review | only delivered order items; one review per order item; recompute seller average rating |
-| Auth cookies | HttpOnly; production `SameSite=None; Secure`; dev `SameSite=Lax`; access/refresh/session cookies max-age 24h (JWT expiry from env) |
+| Auth cookies | HttpOnly; production `SameSite=None; Secure`; dev `SameSite=Lax`; cookie `maxAge` parsed from env into ms: access cookie 1d, refresh + Better Auth session cookies 7d (Better Auth session expires 7d, sliding update 1d) |
 | OTP | 6 digits, 2 minutes expiry; resend endpoint available; OTP sent on normal registration and legacy guest-seller approval |
 
 ---
@@ -1108,10 +1146,11 @@ Order and data source:
 - Dedicated **collections** model for homepage sections instead of category-slug mapping (curated product ordering)
 - Product-level tags/keywords for richer search (currently name/description/brand)
 - Real payment gateway (bKash/Nagad/SSLCOMMERZ) — `ONLINE` enum exists, COD only implemented
-- Seller payouts/earnings ledger and admin settlement reports
+- Automated payment gateway for payouts (currently recorded manually) and online customer payments/refunds
+- Partial cancellation flow for individual undelivered seller packages after one package is delivered
 - Server-synced wishlist table and merge on login
 - Prisma Accelerate / external connection pooler for high-traffic serverless
 - Category-specific attribute templates validated at API level (currently UI-driven)
-- Product view/sales counters for real Best Selling ranking
+- Search-term analytics to add search velocity to Trending ranking (currently views, wishlist, cart adds, recent sales/reviews)
 - Automated tests (Vitest/Jest + Supertest) and CI pipeline
 - Rate limiting on public/auth endpoints

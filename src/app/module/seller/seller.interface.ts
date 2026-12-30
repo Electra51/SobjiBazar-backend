@@ -57,5 +57,9 @@ export interface IUpdateSellerPayload {
     contactNumber?: string;
     address?: string;
     gender?: Gender;
+    commissionRate?: number;
+    isActive?: boolean;
+    vacationMode?: boolean;
+    minOrderAmount?: number;
   };
 }

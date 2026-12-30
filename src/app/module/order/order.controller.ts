@@ -111,6 +111,25 @@ const updateSellerOrderStatus = catchAsync(
   },
 );
 
+const updateAdminSellerOrderStatus = catchAsync(
+  async (req: Request, res: Response) => {
+    const { id } = req.params;
+    const payload = updateSellerOrderStatusSchema.parse(req.body);
+    const result = await OrderService.updateAdminSellerOrderStatus(
+      req.user.userId,
+      id as string,
+      payload,
+    );
+
+    sendResponse(res, {
+      httpStatusCode: status.OK,
+      success: true,
+      message: "Delivery status updated successfully",
+      data: result,
+    });
+  },
+);
+
 const getAdminOrders = catchAsync(async (req: Request, res: Response) => {
   const query = listAdminOrdersSchema.parse(req.query);
   const result = await OrderService.getAdminOrders(query);
@@ -143,6 +162,7 @@ export const OrderController = {
   getSellerOrders,
   getSellerOrderById,
   updateSellerOrderStatus,
+  updateAdminSellerOrderStatus,
   getAdminOrders,
   getAdminOrderById,
 };

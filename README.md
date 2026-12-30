@@ -26,7 +26,9 @@ Production-style REST API for **Sobji Bazar**, a multi-vendor grocery marketplac
 - Seller dashboard: products, orders, reviews, weekly offers, store settings, profile
 - Product upload with Cloudinary images, rich product information, grocery attributes, single default variant, low-stock threshold
 - Products go live immediately after upload; admin can hide/show faulty products
-- Seller order status workflow with automatic stock restore on cancellation
+- Managed order fulfilment: seller confirms/packs and marks **READY**; admin delivery team handles **OUT_FOR_DELIVERY → DELIVERED**
+- Automatic stock restore when a seller package is cancelled
+- **Earnings & payouts dashboard**: delivered units sold, gross sales, commission deducted, net earnings, pending/paid payouts and top-selling products
 - Weekly discount requests (admin approval required)
 
 ### Admin
@@ -35,7 +37,9 @@ Production-style REST API for **Sobji Bazar**, a multi-vendor grocery marketplac
 - Seller management
 - Category management (image upload, hide/show, delete with Cloudinary cleanup, top categories by product count)
 - Product oversight — hide/show, feature on homepage
-- Order oversight, delivery slot management, review moderation
+- **Order & delivery management**: update each seller package status (`CONFIRMED → PACKING → READY → OUT_FOR_DELIVERY → DELIVERED` or cancel), see per-package payment/settlement state and partial-delivery parent status
+- **Seller payouts**: eligible delivered earnings (net of commission), record payouts with method/reference/note, payout history, edit seller commission rate
+- Delivery slot management, review moderation
 - Weekly discount management (direct create, approve/reject seller requests, pause/resume, delete)
 - Homepage banner management — hero slides, promo cards, multi-image gallery for wide promo card
 - User management (activate/suspend)
@@ -75,7 +79,7 @@ sobjibazar-backend/
 │   │   ├── module/                # Feature modules (controller/service/route/interface)
 │   │   │   ├── address/  admin/     auth/      banner/
 │   │   │   ├── cart/     category/  delivery-slot/
-│   │   │   ├── notification/ order/ product/  review/
+│   │   │   ├── notification/ order/ payout/  product/  review/
 │   │   │   ├── seller/   user/      weekly-discount/
 │   │   ├── routes/index.ts        # Mounts all modules under /api/v1
 │   │   ├── shared/                # AppError, catchAsync, sendResponse, customer helper
@@ -230,7 +234,7 @@ Authenticated routes accept HttpOnly cookies (`accessToken`, `refreshToken`, `be
 { "success": false, "message": "...", "error": { "statusCode": 401 } }
 ```
 
-Modules: `auth`, `seller`, `category`, `product`, `cart`, `order`, `address`, `delivery-slot`, `review`, `notification`, `weekly-discount`, `banner`, `admin`.
+Modules: `auth`, `seller`, `category`, `product`, `cart`, `order`, `payout`, `address`, `delivery-slot`, `review`, `notification`, `weekly-discount`, `banner`, `admin`.
 
 👉 **Complete API reference, business logic, workflows, state machines and ER diagram:** [`docs/PROJECT_DOCUMENTATION.md`](docs/PROJECT_DOCUMENTATION.md)
 
@@ -242,13 +246,17 @@ Modules: `auth`, `seller`, `category`, `product`, `cart`, `order`, `address`, `d
 |---|---|
 | Delivery fee | ৳50; free when subtotal ≥ ৳1000 |
 | Seller commission | Per-seller `commissionRate` (default 10%), computed on discounted subtotal |
+| Delivery flow | Seller: `PLACED → CONFIRMED → PACKING → READY`; Admin delivery team: `READY → OUT_FOR_DELIVERY → DELIVERED` (admin can also cancel before delivery) |
+| Partial orders | Multi-seller parent order becomes `PARTIALLY_DELIVERED` / `PARTIALLY_CANCELLED` when some packages finish first |
+| Seller settlement | Delivered `SellerOrder` → payment marked `PAID` + settlement `ELIGIBLE`; admin payout marks it `PAID` with payout record |
+| Payout formula | `commissionAmount = round2(subtotal × commissionRate/100)`; `sellerEarning = round2(subtotal − commissionAmount)`; only delivered packages are payable |
 | Product listing | Auto-published (`APPROVED`) on seller create/update; admin can hide/show |
 | Product variants | Single default variant enforced (label, unit, price, MRP ≥ price, stock) |
 | Weekly discount | Percentage (≤ 90%) or fixed (< lowest variant price); no overlapping active/pending offer per product |
-| Order cancellation | Only `PLACED`/`CONFIRMED` customer orders; restores stock |
+| Order cancellation | Customer: only `PLACED`/`CONFIRMED` whole orders before any delivery; Seller: up to `PACKING` (or `READY` via admin); restores stock |
 | Delivery slot | Capacity check per date; slot optional |
 | Review | Only delivered order items, one review per item \(order item\) |
-| Auth cookies | `SameSite=None; Secure` in production, `Lax` in development |
+| Auth cookies | `SameSite=None; Secure` in production, `Lax` in development; access cookie 1 day, refresh/session cookies 7 days |
 
 ---
 

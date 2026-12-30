@@ -35,8 +35,13 @@ router.patch(
   OrderController.updateSellerOrderStatus,
 );
 
-// Admin order oversight (declared before /:id)
+// Admin delivery + order oversight (declared before /:id)
 router.get("/admin", checkAuth(Role.ADMIN), OrderController.getAdminOrders);
+router.patch(
+  "/admin/seller-orders/:id/status",
+  checkAuth(Role.ADMIN),
+  OrderController.updateAdminSellerOrderStatus,
+);
 router.get(
   "/admin/:id",
   checkAuth(Role.ADMIN),

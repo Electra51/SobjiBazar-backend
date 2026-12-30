@@ -1,3 +1,4 @@
+import { Prisma } from "../../../generated/prisma/client.js";
 import {
   ApplicationStatus,
   NotificationType,
@@ -519,9 +520,37 @@ const updateSeller = async (id: string, payload: IUpdateSellerPayload) => {
   const { seller: sellerData } = payload;
 
   if (sellerData) {
+    const allowedFields = [
+      "name",
+      "profilePhoto",
+      "contactNumber",
+      "address",
+      "gender",
+      "commissionRate",
+      "isActive",
+      "vacationMode",
+      "minOrderAmount",
+    ] as const;
+
+    const data: Record<string, unknown> = {};
+    for (const field of allowedFields) {
+      if (sellerData[field] !== undefined) {
+        data[field] = sellerData[field];
+      }
+    }
+
+    if (
+      data.commissionRate !== undefined &&
+      (typeof data.commissionRate !== "number" ||
+        data.commissionRate < 0 ||
+        data.commissionRate > 100)
+    ) {
+      throw new AppError(400, "Commission rate must be between 0 and 100");
+    }
+
     await prisma.seller.update({
       where: { id },
-      data: sellerData,
+      data: data as Prisma.SellerUpdateInput,
     });
   }
 

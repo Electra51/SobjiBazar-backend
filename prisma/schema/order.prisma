@@ -56,6 +56,13 @@ model SellerOrder {
   commissionAmount Float
   sellerEarning    Float
 
+  // Delivery payment + marketplace settlement (payout to seller)
+  paymentStatus      PaymentStatus    @default(PENDING)
+  paymentCollectedAt DateTime?
+  settlementStatus   SettlementStatus @default(PENDING)
+  payoutId           String?
+  payout             SellerPayout?    @relation(fields: [payoutId], references: [id], onDelete: SetNull)
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -64,7 +71,28 @@ model SellerOrder {
   @@index([orderId])
   @@index([sellerId])
   @@index([status])
+  @@index([settlementStatus])
+  @@index([payoutId])
   @@map("seller_order")
+}
+
+model SellerPayout {
+  id           String   @id @default(uuid(7))
+  sellerId     String
+  seller       Seller   @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  amount       Float
+  method       String   @default("MANUAL")
+  reference    String?
+  note         String?
+  paidByUserId String?
+  paidAt       DateTime @default(now())
+  createdAt    DateTime @default(now())
+
+  sellerOrders SellerOrder[]
+
+  @@index([sellerId])
+  @@index([paidAt])
+  @@map("seller_payout")
 }
 
 model OrderItem {

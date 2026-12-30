@@ -78,7 +78,15 @@ enum OrderStatus {
   OUT_FOR_DELIVERY
   DELIVERED
   COMPLETED
+  PARTIALLY_DELIVERED
+  PARTIALLY_CANCELLED
   CANCELLED
+}
+
+enum SettlementStatus {
+  PENDING
+  ELIGIBLE
+  PAID
 }
 
 enum SellerOrderStatus {

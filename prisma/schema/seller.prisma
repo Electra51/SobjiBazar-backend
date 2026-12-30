@@ -28,6 +28,7 @@ model Seller {
 
   products        Product[]
   sellerOrders    SellerOrder[]
+  payouts         SellerPayout[]
   weeklyDiscounts WeeklyDiscount[]
 
   @@index([email], name: "seller_email_index")

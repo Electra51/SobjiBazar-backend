@@ -2,7 +2,9 @@ import { Prisma } from "../../../generated/prisma/client.js";
 import {
   NotificationType,
   OrderStatus,
+  PaymentStatus,
   SellerOrderStatus,
+  SettlementStatus,
 } from "../../../generated/prisma/enums.js";
 import { prisma } from "../../lib/prisma.js";
 import { AppError } from "../../shared/AppError.js";
@@ -177,9 +179,46 @@ const sellerOrderInclude = {
     },
   },
   items: { orderBy: { createdAt: "asc" as const } },
+  payout: {
+    select: {
+      id: true,
+      amount: true,
+      method: true,
+      reference: true,
+      paidAt: true,
+    },
+  },
 } as const;
 
-const allowedTransitions: Record<SellerOrderStatus, SellerOrderStatus[]> = {
+// Sellers confirm, pack and mark an order as ready for pickup. Delivery is
+// controlled by the admin delivery team from READY onwards.
+const sellerAllowedTransitions: Record<
+  SellerOrderStatus,
+  SellerOrderStatus[]
+> = {
+  [SellerOrderStatus.PLACED]: [
+    SellerOrderStatus.CONFIRMED,
+    SellerOrderStatus.CANCELLED,
+  ],
+  [SellerOrderStatus.CONFIRMED]: [
+    SellerOrderStatus.PACKING,
+    SellerOrderStatus.CANCELLED,
+  ],
+  [SellerOrderStatus.PACKING]: [
+    SellerOrderStatus.READY,
+    SellerOrderStatus.CANCELLED,
+  ],
+  [SellerOrderStatus.READY]: [],
+  [SellerOrderStatus.OUT_FOR_DELIVERY]: [],
+  [SellerOrderStatus.DELIVERED]: [],
+  [SellerOrderStatus.CANCELLED]: [],
+};
+
+// Admin delivery team manages the complete fulfilment path.
+const adminAllowedTransitions: Record<
+  SellerOrderStatus,
+  SellerOrderStatus[]
+> = {
   [SellerOrderStatus.PLACED]: [
     SellerOrderStatus.CONFIRMED,
     SellerOrderStatus.CANCELLED,
@@ -241,25 +280,35 @@ const syncOrderStatus = async (
   }
 
   const statuses = sellerOrders.map((sellerOrder) => sellerOrder.status);
+  const deliveredCount = statuses.filter(
+    (status) => status === SellerOrderStatus.DELIVERED,
+  ).length;
+  const cancelledCount = statuses.filter(
+    (status) => status === SellerOrderStatus.CANCELLED,
+  ).length;
+  const activeStatuses: SellerOrderStatus[] = statuses.filter(
+    (status) =>
+      status !== SellerOrderStatus.CANCELLED &&
+      status !== SellerOrderStatus.DELIVERED,
+  );
+
   let nextStatus: OrderStatus;
 
-  if (statuses.every((status) => status === SellerOrderStatus.CANCELLED)) {
+  if (cancelledCount === statuses.length) {
     nextStatus = OrderStatus.CANCELLED;
-  } else if (
-    statuses.every(
-      (status) =>
-        status === SellerOrderStatus.DELIVERED ||
-        status === SellerOrderStatus.CANCELLED,
-    )
-  ) {
+  } else if (deliveredCount === statuses.length) {
     nextStatus = OrderStatus.DELIVERED;
+  } else if (activeStatuses.length === 0) {
+    // Some packages delivered and some cancelled.
+    nextStatus =
+      deliveredCount > 0
+        ? OrderStatus.PARTIALLY_DELIVERED
+        : OrderStatus.CANCELLED;
+  } else if (deliveredCount > 0) {
+    nextStatus = OrderStatus.PARTIALLY_DELIVERED;
+  } else if (cancelledCount > 0) {
+    nextStatus = OrderStatus.PARTIALLY_CANCELLED;
   } else {
-    const activeStatuses: SellerOrderStatus[] = statuses.filter(
-      (status) =>
-        status !== SellerOrderStatus.CANCELLED &&
-        status !== SellerOrderStatus.DELIVERED,
-    );
-
     const progression: SellerOrderStatus[] = [
       SellerOrderStatus.PLACED,
       SellerOrderStatus.CONFIRMED,
@@ -293,7 +342,7 @@ const syncOrderStatus = async (
     data: {
       status: nextStatus,
       ...(nextStatus === OrderStatus.DELIVERED
-        ? { deliveredAt: new Date() }
+        ? { deliveredAt: new Date(), paymentStatus: PaymentStatus.PAID }
         : {}),
       ...(nextStatus === OrderStatus.CANCELLED
         ? { cancelledAt: new Date() }
@@ -779,32 +828,58 @@ const getSellerOrderById = async (userId: string, sellerOrderId: string) => {
   return withImages;
 };
 
-const updateSellerOrderStatus = async (
-  userId: string,
+type OrderStatusActor = "SELLER" | "ADMIN";
+
+const updateSellerOrderStatusInternal = async (
+  actor: OrderStatusActor,
+  userId: string | null,
   sellerOrderId: string,
   payload: IUpdateSellerOrderStatusPayload,
 ) => {
-  const seller = await getSellerForUser(userId);
+  let sellerIdFilter: string | undefined;
+
+  if (actor === "SELLER") {
+    if (!userId) {
+      throw new AppError(401, "Unauthorized");
+    }
+    const seller = await getSellerForUser(userId);
+    sellerIdFilter = seller.id;
+  }
 
   const sellerOrder = await prisma.sellerOrder.findFirst({
-    where: { id: sellerOrderId, sellerId: seller.id },
+    where: {
+      id: sellerOrderId,
+      ...(sellerIdFilter ? { sellerId: sellerIdFilter } : {}),
+    },
     include: {
       items: true,
-      order: { select: { id: true, status: true } },
+      seller: { select: { userId: true } },
+      order: {
+        select: {
+          id: true,
+          status: true,
+          orderNumber: true,
+          customer: { select: { userId: true, email: true } },
+        },
+      },
     },
   });
 
   if (!sellerOrder) {
-    throw new AppError(404, "Seller order not found");
+    throw new AppError(
+      404,
+      actor === "SELLER" ? "Seller order not found" : "Order package not found",
+    );
   }
 
   if (sellerOrder.order.status === OrderStatus.CANCELLED) {
     throw new AppError(409, "Order is already cancelled");
   }
 
-  const allowed = allowedTransitions[sellerOrder.status];
+  const transitions =
+    actor === "ADMIN" ? adminAllowedTransitions : sellerAllowedTransitions;
 
-  if (!allowed.includes(payload.status)) {
+  if (!transitions[sellerOrder.status].includes(payload.status)) {
     throw new AppError(
       400,
       `Cannot change status from ${sellerOrder.status} to ${payload.status}`,
@@ -826,7 +901,22 @@ const updateSellerOrderStatus = async (
 
       await tx.sellerOrder.update({
         where: { id: sellerOrder.id },
-        data: { status: payload.status },
+        data: {
+          status: payload.status,
+          ...(payload.status === SellerOrderStatus.DELIVERED
+            ? {
+                paymentStatus: PaymentStatus.PAID,
+                paymentCollectedAt: new Date(),
+                settlementStatus: SettlementStatus.ELIGIBLE,
+              }
+            : {}),
+          ...(payload.status === SellerOrderStatus.CANCELLED
+            ? {
+                paymentStatus: PaymentStatus.PENDING,
+                settlementStatus: SettlementStatus.PENDING,
+              }
+            : {}),
+        },
       });
 
       await syncOrderStatus(tx, sellerOrder.order.id);
@@ -842,16 +932,30 @@ const updateSellerOrderStatus = async (
   const customer = updatedSellerOrder.order.customer;
 
   try {
+    const notifications = [];
+
     if (customer?.userId) {
-      await createNotifications([
-        {
-          userId: customer.userId,
-          type: NotificationType.ORDER_STATUS,
-          title: "Order status updated",
-          message: `Order ${updatedSellerOrder.order.orderNumber} is now ${payload.status}.`,
-          data: { orderId: updatedSellerOrder.order.id },
-        },
-      ]);
+      notifications.push({
+        userId: customer.userId,
+        type: NotificationType.ORDER_STATUS,
+        title: "Order status updated",
+        message: `Order ${updatedSellerOrder.order.orderNumber} is now ${payload.status}.`,
+        data: { orderId: updatedSellerOrder.order.id },
+      });
+    }
+
+    if (actor === "ADMIN" && sellerOrder.seller.userId) {
+      notifications.push({
+        userId: sellerOrder.seller.userId,
+        type: NotificationType.ORDER_STATUS,
+        title: "Order status updated by delivery team",
+        message: `Order ${updatedSellerOrder.order.orderNumber} is now ${payload.status}.`,
+        data: { orderId: updatedSellerOrder.order.id },
+      });
+    }
+
+    if (notifications.length > 0) {
+      await createNotifications(notifications);
     }
 
     if (customer?.email) {
@@ -867,6 +971,32 @@ const updateSellerOrderStatus = async (
 
   const [withImages] = await withSellerOrderItemImages([updatedSellerOrder]);
   return withImages;
+};
+
+const updateSellerOrderStatus = async (
+  userId: string,
+  sellerOrderId: string,
+  payload: IUpdateSellerOrderStatusPayload,
+) => {
+  return updateSellerOrderStatusInternal(
+    "SELLER",
+    userId,
+    sellerOrderId,
+    payload,
+  );
+};
+
+const updateAdminSellerOrderStatus = async (
+  adminUserId: string,
+  sellerOrderId: string,
+  payload: IUpdateSellerOrderStatusPayload,
+) => {
+  return updateSellerOrderStatusInternal(
+    "ADMIN",
+    adminUserId,
+    sellerOrderId,
+    payload,
+  );
 };
 
 const getAdminOrders = async (query: IListAdminOrdersQuery) => {
@@ -919,6 +1049,7 @@ export const OrderService = {
   getSellerOrders,
   getSellerOrderById,
   updateSellerOrderStatus,
+  updateAdminSellerOrderStatus,
   getAdminOrders,
   getAdminOrderById,
 };

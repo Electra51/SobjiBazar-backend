@@ -7,6 +7,8 @@ const orderStatusValues = [
   "OUT_FOR_DELIVERY",
   "DELIVERED",
   "COMPLETED",
+  "PARTIALLY_DELIVERED",
+  "PARTIALLY_CANCELLED",
   "CANCELLED",
 ] as const;
 
