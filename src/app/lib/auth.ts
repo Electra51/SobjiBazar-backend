@@ -129,11 +129,13 @@ export const auth = betterAuth({
     }),
   ],
   session: {
-    expiresIn: 60 * 60 * 60 * 24,
-    updateAge: 60 * 60 * 60 * 24,
+    // Better Auth expects seconds here. Keep sessions for 7 days and slide
+    // the expiry forward once per day while the user is active.
+    expiresIn: 7 * 24 * 60 * 60,
+    updateAge: 24 * 60 * 60,
     cookieCache: {
       enabled: true,
-      maxAge: 60 * 60 * 60 * 24,
+      maxAge: 7 * 24 * 60 * 60,
     },
   },
 

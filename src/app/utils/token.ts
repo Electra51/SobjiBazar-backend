@@ -5,7 +5,37 @@ import { cookieUtils } from "./cookie.js";
 import { jwtUtils } from "./jwt.js";
 
 const isProduction = envVars.NODE_ENV === "production";
-const cookieMaxAge = 60 * 60 * 60 * 24;
+
+// Express res.cookie expects maxAge in milliseconds. Env values look like
+// "1d", "7d", "15m" or "3600s".
+const parseDurationMs = (value: string | undefined, fallbackMs: number) => {
+  const match = value?.trim().match(/^(\d+(?:\.\d+)?)\s*([smhd])$/i);
+
+  if (!match) return fallbackMs;
+
+  const amount = Number(match[1]);
+  const unit = match[2].toLowerCase();
+  const unitMs =
+    unit === "s"
+      ? 1000
+      : unit === "m"
+        ? 60 * 1000
+        : unit === "h"
+          ? 60 * 60 * 1000
+          : 24 * 60 * 60 * 1000;
+
+  return amount * unitMs;
+};
+
+const accessCookieMaxAge = parseDurationMs(
+  envVars.ACCESS_TOKEN_EXPIRES_IN,
+  24 * 60 * 60 * 1000,
+);
+const refreshCookieMaxAge = parseDurationMs(
+  envVars.REFRESH_TOKEN_EXPIRES_IN,
+  7 * 24 * 60 * 60 * 1000,
+);
+const sessionCookieMaxAge = Math.max(refreshCookieMaxAge, 7 * 24 * 60 * 60 * 1000);
 
 // In production the frontend and API are on different sites, so cookies must
 // be SameSite=None + Secure. In local development both run on http://localhost
@@ -41,21 +71,21 @@ const getRefreshToken = (payload: JwtPayload) => {
 const setAccessTokenCookie = (res: Response, token: string) => {
   cookieUtils.setCookie(res, "accessToken", token, {
     ...authCookieOptions,
-    maxAge: cookieMaxAge,
+    maxAge: accessCookieMaxAge,
   });
 };
 
 const setRefreshTokenCookie = (res: Response, token: string) => {
   cookieUtils.setCookie(res, "refreshToken", token, {
     ...authCookieOptions,
-    maxAge: cookieMaxAge,
+    maxAge: refreshCookieMaxAge,
   });
 };
 
 const setBetterAuthSessionCookie = (res: Response, token: string) => {
   cookieUtils.setCookie(res, "better-auth.session_token", token, {
     ...authCookieOptions,
-    maxAge: cookieMaxAge,
+    maxAge: sessionCookieMaxAge,
   });
 };
 

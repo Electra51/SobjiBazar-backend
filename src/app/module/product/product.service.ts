@@ -660,6 +660,52 @@ const setProductVisibility = async (productId: string, hidden: boolean) => {
   return withPriceSummary(updated);
 };
 
+const attachProductMetrics = async <T extends { id: string }>(
+  products: T[],
+) => {
+  if (products.length === 0) return [];
+
+  const ids = products.map((product) => product.id);
+  const since30Days = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+  const since7Days = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+
+  const [salesRows, eventRows] = await Promise.all([
+    prisma.orderItem.groupBy({
+      by: ["productId"],
+      where: {
+        productId: { in: ids },
+        createdAt: { gte: since30Days },
+        sellerOrder: { status: { not: SellerOrderStatus.CANCELLED } },
+      },
+      _sum: { quantity: true },
+    }),
+    prisma.productEvent.groupBy({
+      by: ["productId"],
+      where: {
+        productId: { in: ids },
+        createdAt: { gte: since7Days },
+      },
+      _count: { _all: true },
+    }),
+  ]);
+
+  const soldMap = new Map<string, number>();
+  for (const row of salesRows) {
+    if (row.productId) soldMap.set(row.productId, row._sum.quantity ?? 0);
+  }
+
+  const interestMap = new Map<string, number>();
+  for (const row of eventRows) {
+    if (row.productId) interestMap.set(row.productId, row._count._all);
+  }
+
+  return products.map((product) => ({
+    ...product,
+    soldCount: soldMap.get(product.id) ?? 0,
+    interestCount: interestMap.get(product.id) ?? 0,
+  }));
+};
+
 const getPublicProducts = async (query: IListProductsQuery) => {
   const {
     page,
@@ -743,7 +789,7 @@ const getPublicProducts = async (query: IListProductsQuery) => {
     ]);
 
     return {
-      items: items.map(withPriceRange),
+      items: await attachProductMetrics(items.map(withPriceRange)),
       meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
   }
@@ -803,7 +849,9 @@ const getPublicProducts = async (query: IListProductsQuery) => {
   const total = mapped.length;
 
   return {
-    items: mapped.slice((page - 1) * limit, page * limit),
+    items: await attachProductMetrics(
+      mapped.slice((page - 1) * limit, page * limit),
+    ),
     meta: { page, limit, total, totalPages: Math.ceil(total / limit) },
   };
 };
@@ -826,7 +874,9 @@ const getPublicProductBySlug = async (slug: string) => {
     throw new AppError(404, "Product not found");
   }
 
-  return withPriceRange(product);
+  const withPricing = withPriceRange(product);
+  const [withMetrics] = await attachProductMetrics([withPricing]);
+  return withMetrics ?? withPricing;
 };
 
 const publicInStockWhere: Prisma.ProductWhereInput = {
