@@ -7,6 +7,7 @@ export interface IRegisterPatientPayload {
   name: string;
   email: string;
   password: string;
+  isSellerApplicant?: boolean;
 }
 
 export interface IChangePasswordPayload {

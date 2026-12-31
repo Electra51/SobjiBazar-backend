@@ -203,6 +203,26 @@ const buildCartResponse = (cart: CartResponseSource) => {
   };
 };
 
+const assertCustomerPurchaser = async (userId: string) => {
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { role: true },
+  });
+
+  if (!user || user.role !== "CUSTOMER") {
+    throw new AppError(403, "Only customer accounts can purchase products");
+  }
+};
+
+const getOwnSellerId = async (userId: string) => {
+  const seller = await prisma.seller.findUnique({
+    where: { userId },
+    select: { id: true },
+  });
+
+  return seller?.id ?? null;
+};
+
 const getAvailableVariant = async (variantId: string) => {
   const variant = await prisma.productVariant.findUnique({
     where: { id: variantId },
@@ -244,8 +264,18 @@ const getCart = async (userId: string) => {
 };
 
 const addCartItem = async (userId: string, payload: IAddCartItemPayload) => {
+  await assertCustomerPurchaser(userId);
   const customer = await getOrCreateCustomer(userId);
   const variant = await getAvailableVariant(payload.variantId);
+  const ownSellerId = await getOwnSellerId(userId);
+
+  if (ownSellerId && variant.product.sellerId === ownSellerId) {
+    throw new AppError(
+      403,
+      "You cannot add products from your own store to the cart",
+    );
+  }
+
   const cart = await getCartForCustomer(customer.id);
 
   const existingItem = cart.items.find(
@@ -297,6 +327,7 @@ const updateCartItem = async (
   itemId: string,
   payload: IUpdateCartItemPayload,
 ) => {
+  await assertCustomerPurchaser(userId);
   const customer = await getOrCreateCustomer(userId);
 
   const cart = await prisma.cart.findUnique({
@@ -427,6 +458,7 @@ const mergeGuestCart = async (
   userId: string,
   payload: ICartItemsPayload,
 ) => {
+  await assertCustomerPurchaser(userId);
   const customer = await getOrCreateCustomer(userId);
   const cart = await getCartForCustomer(customer.id);
 
@@ -444,10 +476,13 @@ const mergeGuestCart = async (
     return buildCartResponse(cart);
   }
 
-  const variants = await prisma.productVariant.findMany({
-    where: { id: { in: [...quantityMap.keys()] } },
-    include: cartVariantInclude,
-  });
+  const [variants, ownSellerId] = await Promise.all([
+    prisma.productVariant.findMany({
+      where: { id: { in: [...quantityMap.keys()] } },
+      include: cartVariantInclude,
+    }),
+    getOwnSellerId(userId),
+  ]);
   const existingQuantity = new Map(
     cart.items.map((item) => [item.variantId, item.quantity]),
   );
@@ -456,6 +491,10 @@ const mergeGuestCart = async (
 
   for (const variant of variants) {
     if (!isVariantAvailable(variant) || variant.stock <= 0) {
+      continue;
+    }
+
+    if (ownSellerId && variant.product.sellerId === ownSellerId) {
       continue;
     }
 

@@ -31,6 +31,13 @@ const registerUser = async (payload: IRegisterPatientPayload) => {
 
   try {
     const customer = await prisma.$transaction(async (tx) => {
+      if (payload.isSellerApplicant) {
+        await tx.user.update({
+          where: { id: data.user.id },
+          data: { isSellerApplicant: true },
+        });
+      }
+
       const customerTx = await tx.customer.create({
         data: {
           userId: data.user.id,

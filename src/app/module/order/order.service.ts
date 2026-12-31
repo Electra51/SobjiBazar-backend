@@ -319,7 +319,20 @@ const syncOrderStatus = async (
 };
 
 const placeOrder = async (userId: string, payload: IPlaceOrderPayload) => {
+  const purchaser = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { role: true },
+  });
+
+  if (!purchaser || purchaser.role !== "CUSTOMER") {
+    throw new AppError(403, "Only customer accounts can purchase products");
+  }
+
   const customer = await getOrCreateCustomer(userId);
+  const ownSeller = await prisma.seller.findUnique({
+    where: { userId },
+    select: { id: true },
+  });
 
   const address = await prisma.address.findFirst({
     where: {
@@ -364,6 +377,13 @@ const placeOrder = async (userId: string, payload: IPlaceOrderPayload) => {
       product.status !== "APPROVED"
     ) {
       throw new AppError(400, `${product.name} is no longer available`);
+    }
+
+    if (ownSeller && seller.id === ownSeller.id) {
+      throw new AppError(
+        403,
+        "You cannot order products from your own store",
+      );
     }
 
     if (seller.isDeleted || !seller.isActive) {

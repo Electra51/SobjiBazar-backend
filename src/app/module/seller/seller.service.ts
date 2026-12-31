@@ -84,6 +84,13 @@ const applyForSeller = async (userId: string, payload: IApplySellerPayload) => {
     throw new AppError(409, "You are already a seller");
   }
 
+  if (!user.isSellerApplicant) {
+    throw new AppError(
+      403,
+      "Customer accounts cannot apply to become a seller. Please sign out and create a new seller account.",
+    );
+  }
+
   if (!user.emailVerified) {
     throw new AppError(
       403,
@@ -179,6 +186,11 @@ const applyForSellerAsGuest = async (payload: IApplySellerAsGuestPayload) => {
   try {
     const result = await prisma.$transaction(
       async (tx: any) => {
+        await tx.user.update({
+          where: { id: signUpResult.user.id },
+          data: { isSellerApplicant: true },
+        });
+
         const customer = await tx.customer.create({
           data: {
             userId: signUpResult.user.id,

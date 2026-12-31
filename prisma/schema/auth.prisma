@@ -16,6 +16,7 @@ model User {
   accounts      Account[]
   
   role          Role      @default(CUSTOMER)
+  isSellerApplicant Boolean @default(false)
   customer     Customer?
   seller       Seller?
 

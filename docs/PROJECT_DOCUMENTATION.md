@@ -284,7 +284,7 @@ erDiagram
 
 | Model | Key fields / notes |
 |---|---|
-| `User` | Better Auth user; role, status, emailVerified, soft delete; relations to customer/seller/applications/notifications/weekly discounts |
+| `User` | Better Auth user; role, status, emailVerified, `isSellerApplicant` (seller-onboarding signup marker), soft delete; relations to customer/seller/applications/notifications/weekly discounts |
 | `Session`, `Account`, `Verification` | Better Auth managed tables (email/password credential + Google provider) |
 | `Customer` | Buyer profile; unique userId/email; owns addresses, cart, orders, reviews |
 | `Seller` | Store; `commissionRate` default 10, `minOrderAmount`, `vacationMode`, `isActive`, `isDeleted` |
@@ -330,7 +330,7 @@ erDiagram
 
 Applied migrations (under `prisma/migrations/`):
 
-- Initial schema (phase0) → seller applications (phase1) → category/product (phase2) → cart/order (phase3) → reviews/notifications/delivery slots (phase4) → product information fields (phase5) → weekly discounts (phase6) → seller onboarding logo/store category (phase7) → banners (phase8) → banner gallery `images[]` (phase9) → product `isFeatured` (phase10) → product grocery attributes (phase11) → packingDate/shelfLife (phase11b) → product `isHiddenByAdmin` (phase12) → product tracking events `product_event` (phase13) → managed delivery + seller payouts `seller_payout` / settlement fields (phase14) → remove partial order statuses (phase15).
+- Initial schema (phase0) → seller applications (phase1) → category/product (phase2) → cart/order (phase3) → reviews/notifications/delivery slots (phase4) → product information fields (phase5) → weekly discounts (phase6) → seller onboarding logo/store category (phase7) → banners (phase8) → banner gallery `images[]` (phase9) → product `isFeatured` (phase10) → product grocery attributes (phase11) → packingDate/shelfLife (phase11b) → product `isHiddenByAdmin` (phase12) → product tracking events `product_event` (phase13) → managed delivery + seller payouts `seller_payout` / settlement fields (phase14) → remove partial order statuses (phase15) → `user.isSellerApplicant` flag (phase16).
 
 Commands: `pnpm exec prisma migrate deploy` then `pnpm exec prisma generate`.
 
@@ -435,7 +435,7 @@ flowchart TD
 - Store info: store name, description, logo (`POST /seller/application/upload-logo`, Cloudinary → URL posted as `logo`). Store category field was removed from the UI; backend schema only accepts store fields.
 - Contact & business: `contactNumber`, `address`, `registrationNumber` (trade license), `nidNumber` — frontend validates all required.
 - Step 5 sends `POST /seller/apply` with `{storeName, description?, logo?, contactNumber, address, registrationNumber, nidNumber}`.
-- Backend checks: authenticated user is not ADMIN/SELLER, email verified, no existing PENDING application, validates fields (Zod) → creates `SellerApplication` with `status: PENDING`, `userId`, notifies all admins (`SELLER_APPLICATION`).
+- Backend checks: authenticated user is not ADMIN/SELLER, email verified, account was created through seller onboarding (`isSellerApplicant=true`; existing customer accounts are rejected), no existing PENDING application, validates fields (Zod) → creates `SellerApplication` with `status: PENDING`, `userId`, notifies all admins (`SELLER_APPLICATION`). Customer accounts cannot become sellers; new sellers register with a new email through the Become a Seller wizard.
 - Pending view: shows store info, progress timeline (Account ✓ → Email ✓ → Store ✓ → Business ✓ → Submitted ✓ → Admin review → Decision), Refresh status.
 - Admin reviews in **Admin → Seller Applications** (`GET /seller/applications`, `PATCH /seller/applications/:id/approve|reject`):
   - **Approve**: transaction creates `Seller` row from application (name, email, description, logo, contact, address, trade license), sets `User.role = SELLER`, marks application APPROVED with reviewer/timestamp; sends in-app notification + email. If applicant email was unverified (legacy guest flow), sends verification OTP now.
@@ -640,6 +640,7 @@ stateDiagram-v2
   CANCELLED --> [*]
 ```
 
+- **Buyer/purchaser role:** only `CUSTOMER` accounts can add to cart, place orders, manage addresses or view customer orders. Seller/admin roles are blocked at route + service level (`Only customer accounts can purchase products`); seller/admin cannot buy products anywhere.
 - **Seller view:** seller order list/detail is **read-only** — seller sees which products customers bought (image, name, quantity, price), the current delivery status and their commission/earning. There is no seller status update endpoint; delivery is handled entirely by admin.
 - **Admin delivery control:** admin updates any seller package through `PATCH /order/admin/seller-orders/:id/status`: full path `PLACED → CONFIRMED → PACKING → READY → OUT_FOR_DELIVERY → DELIVERED`, and can cancel at `PLACED/CONFIRMED/PACKING/READY`. Only `OUT_FOR_DELIVERY → DELIVERED` is allowed after dispatch.
 - **Order-level admin bulk actions:** `PATCH /order/admin/:id/bulk-status {action: CONFIRM|OUT_FOR_DELIVERY|DELIVERED}` updates all active seller packages of the order together. `CONFIRM` moves `PLACED` packages to `CONFIRMED`; `OUT_FOR_DELIVERY` moves all active non-dispatched packages to `OUT_FOR_DELIVERY`; `DELIVERED` marks every active package delivered (payment `PAID`, settlement `ELIGIBLE`) and sets parent `DELIVERED`. Admin does not need to wait for sellers to mark READY — per-store actions remain for exceptions.

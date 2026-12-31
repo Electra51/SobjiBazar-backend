@@ -11,33 +11,33 @@ router.post("/preview", CartController.previewCart);
 // Customer/seller: merge guest cart after login
 router.post(
   "/merge",
-  checkAuth(Role.CUSTOMER, Role.SELLER),
+  checkAuth(Role.CUSTOMER),
   CartController.mergeGuestCart,
 );
 
 router.get(
   "/",
-  checkAuth(Role.CUSTOMER, Role.SELLER),
+  checkAuth(Role.CUSTOMER),
   CartController.getCart,
 );
 router.post(
   "/items",
-  checkAuth(Role.CUSTOMER, Role.SELLER),
+  checkAuth(Role.CUSTOMER),
   CartController.addCartItem,
 );
 router.patch(
   "/items/:itemId",
-  checkAuth(Role.CUSTOMER, Role.SELLER),
+  checkAuth(Role.CUSTOMER),
   CartController.updateCartItem,
 );
 router.delete(
   "/items/:itemId",
-  checkAuth(Role.CUSTOMER, Role.SELLER),
+  checkAuth(Role.CUSTOMER),
   CartController.removeCartItem,
 );
 router.delete(
   "/",
-  checkAuth(Role.CUSTOMER, Role.SELLER),
+  checkAuth(Role.CUSTOMER),
   CartController.clearCart,
 );
 

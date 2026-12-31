@@ -16,7 +16,8 @@ Production-style REST API for **Sobji Bazar**, a multi-vendor grocery marketplac
 - Sign in with email/password or Google OAuth
 - **Guest cart** (localStorage) with server-side price preview — add items without login
 - **Guest wishlist** (localStorage) with `/wishlist` page
-- Login/registration required only at checkout; guest cart automatically merges into the account cart after login
+- Only **CUSTOMER** accounts can purchase (cart/address/checkout/order APIs restricted to customers; seller/admin accounts cannot buy)
+- Customer accounts cannot apply to become sellers — new sellers must register through the seller onboarding flow with a new seller account
 - Addresses, delivery slots, order placement, order history, cancellation
 - Verified-purchase product reviews (only for delivered order items)
 
@@ -248,6 +249,8 @@ Modules: `auth`, `seller`, `category`, `product`, `cart`, `order`, `payout`, `ad
 | Seller commission | Per-seller `commissionRate` (default 10%), computed on discounted subtotal |
 | Delivery flow | Seller order view is read-only (no status update API). Admin delivery team controls the full path `PLACED → CONFIRMED → PACKING → READY → OUT_FOR_DELIVERY → DELIVERED` / cancel, plus order-level bulk actions (`CONFIRM`, `OUT_FOR_DELIVERY`, `DELIVERED`) that update all store packages together without waiting for seller READY |
 | Parent order status | All packages delivered/cancelled → `DELIVERED`; all cancelled → `CANCELLED`; otherwise least-advanced active package status |
+| Buyer role | Only `CUSTOMER` role can use cart, address, checkout and order APIs; seller/admin cannot purchase |
+| Seller application role | Only accounts registered via seller onboarding (`isSellerApplicant=true`) can apply; existing customer accounts are blocked from becoming sellers |
 | Seller payouts | Weekly admin settlement via `/payout/admin/pay` (bKash/Nagad/Bank/Cash/Manual); only delivered packages after commission are payable |
 | Seller settlement | Delivered `SellerOrder` → payment marked `PAID` + settlement `ELIGIBLE`; admin payout marks it `PAID` with payout record |
 | Payout formula | `commissionAmount = round2(subtotal × commissionRate/100)`; `sellerEarning = round2(subtotal − commissionAmount)`; only delivered packages are payable |

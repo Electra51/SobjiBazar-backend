@@ -7,32 +7,32 @@ const router = Router();
 
 router.get(
   "/",
-  checkAuth(Role.CUSTOMER, Role.SELLER),
+  checkAuth(Role.CUSTOMER),
   AddressController.listAddresses,
 );
 router.post(
   "/",
-  checkAuth(Role.CUSTOMER, Role.SELLER),
+  checkAuth(Role.CUSTOMER),
   AddressController.createAddress,
 );
 router.patch(
   "/:id/default",
-  checkAuth(Role.CUSTOMER, Role.SELLER),
+  checkAuth(Role.CUSTOMER),
   AddressController.setDefaultAddress,
 );
 router.get(
   "/:id",
-  checkAuth(Role.CUSTOMER, Role.SELLER),
+  checkAuth(Role.CUSTOMER),
   AddressController.getAddressById,
 );
 router.patch(
   "/:id",
-  checkAuth(Role.CUSTOMER, Role.SELLER),
+  checkAuth(Role.CUSTOMER),
   AddressController.updateAddress,
 );
 router.delete(
   "/:id",
-  checkAuth(Role.CUSTOMER, Role.SELLER),
+  checkAuth(Role.CUSTOMER),
   AddressController.deleteAddress,
 );
 

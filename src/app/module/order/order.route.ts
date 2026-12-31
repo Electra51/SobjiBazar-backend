@@ -8,17 +8,17 @@ const router = Router();
 // Customer checkout + own orders
 router.post(
   "/",
-  checkAuth(Role.CUSTOMER, Role.SELLER),
+  checkAuth(Role.CUSTOMER),
   OrderController.placeOrder,
 );
 router.get(
   "/",
-  checkAuth(Role.CUSTOMER, Role.SELLER),
+  checkAuth(Role.CUSTOMER),
   OrderController.getMyOrders,
 );
 router.patch(
   "/:id/cancel",
-  checkAuth(Role.CUSTOMER, Role.SELLER),
+  checkAuth(Role.CUSTOMER),
   OrderController.cancelMyOrder,
 );
 
@@ -50,7 +50,7 @@ router.get(
 // Customer order detail (catch-all param route)
 router.get(
   "/:id",
-  checkAuth(Role.CUSTOMER, Role.SELLER),
+  checkAuth(Role.CUSTOMER),
   OrderController.getMyOrderById,
 );
 
