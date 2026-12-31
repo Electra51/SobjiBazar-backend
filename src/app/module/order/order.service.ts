@@ -544,6 +544,7 @@ const placeOrder = async (userId: string, payload: IPlaceOrderPayload) => {
                       variantId: item.variantId,
                       productId: item.variant.product.id,
                       productName: item.variant.product.name,
+                      productNameBn: item.variant.product.nameBn ?? null,
                       variantLabel: item.variant.label,
                       unit: item.variant.unit,
                       unitPrice: pricing.effectivePrice,

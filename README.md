@@ -250,6 +250,7 @@ Modules: `auth`, `seller`, `category`, `product`, `cart`, `order`, `payout`, `ad
 | Delivery flow | Seller order view is read-only (no status update API). Admin delivery team controls the full path `PLACED → CONFIRMED → PACKING → READY → OUT_FOR_DELIVERY → DELIVERED` / cancel, plus order-level bulk actions (`CONFIRM`, `OUT_FOR_DELIVERY`, `DELIVERED`) that update all store packages together without waiting for seller READY |
 | Parent order status | All packages delivered/cancelled → `DELIVERED`; all cancelled → `CANCELLED`; otherwise least-advanced active package status |
 | Buyer role | Only `CUSTOMER` role can use cart, address, checkout and order APIs; seller/admin cannot purchase |
+| Bilingual content | Bangla UI via `/bn` next-intl routes; DB content supports optional Bangla fields (`Category.nameBn`, `Product.nameBn/descriptionBn`, `Banner.*Bn`, `OrderItem.productNameBn`) with English fallback |
 | Seller application role | Only accounts registered via seller onboarding (`isSellerApplicant=true`) can apply; existing customer accounts are blocked from becoming sellers |
 | Seller payouts | Weekly admin settlement via `/payout/admin/pay` (bKash/Nagad/Bank/Cash/Manual); only delivered packages after commission are payable |
 | Seller settlement | Delivered `SellerOrder` → payment marked `PAID` + settlement `ELIGIBLE`; admin payout marks it `PAID` with payout record |

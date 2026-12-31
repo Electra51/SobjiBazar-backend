@@ -7,7 +7,9 @@ const booleanQuery = z
 
 export const createCategorySchema = z.object({
   name: z.string().trim().min(2).max(100),
+  nameBn: z.string().trim().max(100).optional(),
   description: z.string().trim().max(2000).optional(),
+  descriptionBn: z.string().trim().max(2000).optional(),
   image: z.url().max(1000).optional(),
   icon: z.string().trim().max(255).optional(),
   parentId: z.string().trim().min(1).optional(),

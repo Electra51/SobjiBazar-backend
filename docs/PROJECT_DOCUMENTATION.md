@@ -289,8 +289,8 @@ erDiagram
 | `Customer` | Buyer profile; unique userId/email; owns addresses, cart, orders, reviews |
 | `Seller` | Store; `commissionRate` default 10, `minOrderAmount`, `vacationMode`, `isActive`, `isDeleted` |
 | `SellerApplication` | Store name, description, logo, contact, address, trade license (`registrationNumber`), NID (`nidNumber`), status, adminNote, `storeCategoryId` (legacy optional) |
-| `Category` | Name, slug, description, image, icon, sortOrder, isActive, soft delete, parent/children tree, products, applications |
-| `Product` | Name/slug, description + specs + benefits + instructions + details + brand + grocery attributes (storageType/temperature, expiry, cutType, sourceFarm, packingDate, shelfLife, dietaryType, isHalal, ingredients, allergenInfo, nutritionInfo, volume, sugarContent, fragrance, safetyWarning, returnPolicy), `lowStockThreshold` (default 5), status, `isFeatured`, `isHiddenByAdmin`, `isActive`, soft delete |
+| `Category` | Name, `nameBn`, slug, description, `descriptionBn`, image, icon, sortOrder, isActive, soft delete, parent/children tree, products, applications |
+| `Product` | Name/slug, description + specs + benefits + instructions + details + brand + grocery attributes (storageType/temperature, expiry, cutType, sourceFarm, packingDate, shelfLife, dietaryType, isHalal, ingredients, allergenInfo, nutritionInfo, volume, sugarContent, fragrance, safetyWarning, returnPolicy), `lowStockThreshold` (default 5), status, `isFeatured`, `isHiddenByAdmin`, `isActive`, soft delete, bilingual `nameBn`/`descriptionBn` |
 | `ProductVariant` | Single default variant: label, unit, price, mrp, stock, sku, isDefault always true, isActive |
 | `ProductImage` | Cloudinary URL, isPrimary, sortOrder |
 | `ProductEvent` | Trending signal event: type `VIEW`/`CART_ADD`/`WISHLIST_ADD`; optional productId/userId; createdAt |
@@ -304,7 +304,7 @@ erDiagram
 | `Review` | customer, product, orderItem (unique — one review per item), rating 1–5, comment, isVisible, sellerReply |
 | `Notification` | User notifications with type, title, message, JSON data, isRead |
 | `WeeklyDiscount` | Product offer: discountType (PERCENTAGE/FIXED), discountValue, startAt/endAt, status, isActive, rejectionReason, audit fields |
-| `Banner` | Homepage hero slides & promo cards: type, theme, badge/title/subtitle/description, image, images[], href, ctaLabel, priceLabel/price, discountText, sortOrder, isActive |
+| `Banner` | Homepage hero slides & promo cards: type, theme, badge/badgeBn, title/titleBn, subtitle/subtitleBn, description/descriptionBn, image, images[], href, ctaLabel/ctaLabelBn, priceLabel/price, discountText/discountTextBn, sortOrder, isActive |
 
 ### 4.3 Enums
 
@@ -330,7 +330,7 @@ erDiagram
 
 Applied migrations (under `prisma/migrations/`):
 
-- Initial schema (phase0) → seller applications (phase1) → category/product (phase2) → cart/order (phase3) → reviews/notifications/delivery slots (phase4) → product information fields (phase5) → weekly discounts (phase6) → seller onboarding logo/store category (phase7) → banners (phase8) → banner gallery `images[]` (phase9) → product `isFeatured` (phase10) → product grocery attributes (phase11) → packingDate/shelfLife (phase11b) → product `isHiddenByAdmin` (phase12) → product tracking events `product_event` (phase13) → managed delivery + seller payouts `seller_payout` / settlement fields (phase14) → remove partial order statuses (phase15) → `user.isSellerApplicant` flag (phase16).
+- Initial schema (phase0) → seller applications (phase1) → category/product (phase2) → cart/order (phase3) → reviews/notifications/delivery slots (phase4) → product information fields (phase5) → weekly discounts (phase6) → seller onboarding logo/store category (phase7) → banners (phase8) → banner gallery `images[]` (phase9) → product `isFeatured` (phase10) → product grocery attributes (phase11) → packingDate/shelfLife (phase11b) → product `isHiddenByAdmin` (phase12) → product tracking events `product_event` (phase13) → managed delivery + seller payouts `seller_payout` / settlement fields (phase14) → remove partial order statuses (phase15) → `user.isSellerApplicant` flag (phase16) → bilingual content fields on Category/Product/Banner/OrderItem (phase17).
 
 Commands: `pnpm exec prisma migrate deploy` then `pnpm exec prisma generate`.
 

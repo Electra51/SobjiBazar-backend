@@ -50,7 +50,9 @@ const validateExpiryDate = (
 
 export const createProductSchema = z.object({
   name: z.string().trim().min(2).max(150),
+  nameBn: z.string().trim().max(150).optional(),
   description: z.string().trim().max(5000).optional(),
+  descriptionBn: z.string().trim().max(5000).optional(),
   specifications: z.string().trim().max(5000).optional(),
   benefits: z.string().trim().max(5000).optional(),
   instructions: z.string().trim().max(5000).optional(),
@@ -81,7 +83,9 @@ export const createProductSchema = z.object({
 
 export const updateProductSchema = z.object({
   name: z.string().trim().min(2).max(150).optional(),
+  nameBn: z.string().trim().max(150).nullable().optional(),
   description: z.string().trim().max(5000).optional(),
+  descriptionBn: z.string().trim().max(5000).nullable().optional(),
   specifications: z.string().trim().max(5000).optional(),
   benefits: z.string().trim().max(5000).optional(),
   instructions: z.string().trim().max(5000).optional(),

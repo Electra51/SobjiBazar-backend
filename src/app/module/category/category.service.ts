@@ -56,8 +56,10 @@ const createCategory = async (payload: ICreateCategoryPayload) => {
   const category = await prisma.category.create({
     data: {
       name: payload.name,
+      nameBn: payload.nameBn || null,
       slug,
       description: payload.description,
+      descriptionBn: payload.descriptionBn || null,
       image: payload.image,
       icon: payload.icon,
       parentId: payload.parentId,
@@ -233,9 +235,21 @@ const updateCategory = async (id: string, payload: IUpdateCategoryPayload) => {
     }
   }
 
+  const normalizedPayload = {
+    ...payload,
+    ...(payload.nameBn !== undefined
+      ? { nameBn: payload.nameBn.trim() || null }
+      : {}),
+    ...(payload.descriptionBn !== undefined
+      ? { descriptionBn: payload.descriptionBn.trim() || null }
+      : {}),
+  };
+
   const updated = await prisma.category.update({
     where: { id },
-    data: nextSlug ? { ...payload, slug: nextSlug } : payload,
+    data: nextSlug
+      ? { ...normalizedPayload, slug: nextSlug }
+      : normalizedPayload,
     include: {
       _count: {
         select: {

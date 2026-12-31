@@ -1,8 +1,10 @@
 model Product {
   id              String        @id @default(uuid(7))
   name            String
+  nameBn          String?
   slug            String        @unique
   description     String?       @db.Text
+  descriptionBn   String?       @db.Text
   specifications  String?       @db.Text
   benefits        String?       @db.Text
   instructions    String?       @db.Text

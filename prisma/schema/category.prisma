@@ -1,8 +1,10 @@
 model Category {
   id          String    @id @default(uuid(7))
   name        String    @unique
+  nameBn      String?
   slug        String    @unique
   description String?   @db.Text
+  descriptionBn String? @db.Text
   image       String?
   icon        String?
   sortOrder   Int       @default(0)

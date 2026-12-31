@@ -142,6 +142,7 @@ const buildCartResponse = (cart: CartResponseSource) => {
       product: {
         id: product.id,
         name: product.name,
+        nameBn: product.nameBn,
         slug: product.slug,
         image: product.images[0]?.url ?? null,
       },

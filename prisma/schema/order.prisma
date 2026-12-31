@@ -105,6 +105,7 @@ model OrderItem {
 
   productId    String?
   productName  String
+  productNameBn String?
   variantLabel String?
   unit         ProductUnit
   unitPrice      Float

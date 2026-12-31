@@ -8,16 +8,22 @@ model Banner {
   type         BannerType
   theme        String     @default("light")
   badge        String?
+  badgeBn      String?
   title        String
+  titleBn      String?
   subtitle     String?
+  subtitleBn   String?
   description  String?
+  descriptionBn String?
   image        String
   images       String[]
   href         String     @default("/shop")
   ctaLabel     String     @default("Shop Now")
+  ctaLabelBn   String?
   priceLabel   String?
   price        Float?
   discountText String?
+  discountTextBn String?
   sortOrder    Int        @default(0)
   isActive     Boolean    @default(true)
   createdAt    DateTime   @default(now())

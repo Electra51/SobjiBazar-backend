@@ -26,7 +26,7 @@ import {
 const productInclude = {
   variants: { orderBy: { createdAt: "asc" } },
   images: { orderBy: { sortOrder: "asc" } },
-  category: { select: { id: true, name: true, slug: true } },
+  category: { select: { id: true, name: true, nameBn: true, slug: true } },
   seller: { select: { id: true, name: true, slug: true, logo: true } },
   reviews: { where: { isVisible: true }, select: { rating: true } },
   weeklyDiscounts: {
@@ -198,7 +198,9 @@ const createProduct = async (
   const created = await prisma.product.create({
     data: {
       name: payload.name,
+      nameBn: payload.nameBn?.trim() || null,
       description: payload.description,
+      descriptionBn: payload.descriptionBn?.trim() || null,
       specifications: payload.specifications,
       benefits: payload.benefits,
       instructions: payload.instructions,
@@ -343,8 +345,14 @@ const updateProduct = async (
     where: { id: productId },
     data: {
       ...(payload.name !== undefined ? { name: payload.name } : {}),
+      ...(payload.nameBn !== undefined
+        ? { nameBn: payload.nameBn?.trim() || null }
+        : {}),
       ...(payload.description !== undefined
         ? { description: payload.description }
+        : {}),
+      ...(payload.descriptionBn !== undefined
+        ? { descriptionBn: payload.descriptionBn?.trim() || null }
         : {}),
       ...(payload.specifications !== undefined
         ? { specifications: payload.specifications }
@@ -488,7 +496,9 @@ const getMyProducts = async (userId: string, query: IListMyProductsQuery) => {
       ? {
           OR: [
             { name: { contains: search, mode: "insensitive" } },
+            { nameBn: { contains: search, mode: "insensitive" } },
             { description: { contains: search, mode: "insensitive" } },
+            { descriptionBn: { contains: search, mode: "insensitive" } },
             { brand: { contains: search, mode: "insensitive" } },
           ],
         }
@@ -583,7 +593,9 @@ const getAdminProducts = async (query: IListAdminProductsQuery) => {
       ? {
           OR: [
             { name: { contains: search, mode: "insensitive" } },
+            { nameBn: { contains: search, mode: "insensitive" } },
             { description: { contains: search, mode: "insensitive" } },
+            { descriptionBn: { contains: search, mode: "insensitive" } },
             { brand: { contains: search, mode: "insensitive" } },
           ],
         }
@@ -751,7 +763,9 @@ const getPublicProducts = async (query: IListProductsQuery) => {
       ? {
           OR: [
             { name: { contains: search, mode: "insensitive" } },
+            { nameBn: { contains: search, mode: "insensitive" } },
             { description: { contains: search, mode: "insensitive" } },
+            { descriptionBn: { contains: search, mode: "insensitive" } },
             { brand: { contains: search, mode: "insensitive" } },
           ],
         }

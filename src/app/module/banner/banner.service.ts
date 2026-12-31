@@ -63,16 +63,22 @@ const createBanner = async (payload: ICreateBannerPayload) => {
       type: payload.type,
       theme: payload.theme,
       badge: normalizeOptional(payload.badge),
+      badgeBn: normalizeOptional(payload.badgeBn),
       title: payload.title,
+      titleBn: normalizeOptional(payload.titleBn),
       subtitle: normalizeOptional(payload.subtitle),
+      subtitleBn: normalizeOptional(payload.subtitleBn),
       description: normalizeOptional(payload.description),
+      descriptionBn: normalizeOptional(payload.descriptionBn),
       image: payload.image,
       images: payload.images ?? [],
       href: payload.href,
       ctaLabel: payload.ctaLabel,
+      ctaLabelBn: normalizeOptional(payload.ctaLabelBn),
       priceLabel: normalizeOptional(payload.priceLabel),
       price: payload.price ?? null,
       discountText: normalizeOptional(payload.discountText),
+      discountTextBn: normalizeOptional(payload.discountTextBn),
       sortOrder: payload.sortOrder,
       isActive: payload.isActive,
     },
@@ -93,23 +99,41 @@ const updateBanner = async (bannerId: string, payload: IUpdateBannerPayload) => 
   if (payload.type !== undefined) data.type = payload.type;
   if (payload.theme !== undefined) data.theme = payload.theme;
   if (payload.badge !== undefined) data.badge = normalizeOptional(payload.badge);
+  if (payload.badgeBn !== undefined) {
+    data.badgeBn = normalizeOptional(payload.badgeBn);
+  }
   if (payload.title !== undefined) data.title = payload.title;
+  if (payload.titleBn !== undefined) {
+    data.titleBn = normalizeOptional(payload.titleBn);
+  }
   if (payload.subtitle !== undefined) {
     data.subtitle = normalizeOptional(payload.subtitle);
   }
+  if (payload.subtitleBn !== undefined) {
+    data.subtitleBn = normalizeOptional(payload.subtitleBn);
+  }
   if (payload.description !== undefined) {
     data.description = normalizeOptional(payload.description);
+  }
+  if (payload.descriptionBn !== undefined) {
+    data.descriptionBn = normalizeOptional(payload.descriptionBn);
   }
   if (payload.image !== undefined) data.image = payload.image;
   if (payload.images !== undefined) data.images = payload.images;
   if (payload.href !== undefined) data.href = payload.href;
   if (payload.ctaLabel !== undefined) data.ctaLabel = payload.ctaLabel;
+  if (payload.ctaLabelBn !== undefined) {
+    data.ctaLabelBn = normalizeOptional(payload.ctaLabelBn);
+  }
   if (payload.priceLabel !== undefined) {
     data.priceLabel = normalizeOptional(payload.priceLabel);
   }
   if (payload.price !== undefined) data.price = payload.price;
   if (payload.discountText !== undefined) {
     data.discountText = normalizeOptional(payload.discountText);
+  }
+  if (payload.discountTextBn !== undefined) {
+    data.discountTextBn = normalizeOptional(payload.discountTextBn);
   }
   if (payload.sortOrder !== undefined) data.sortOrder = payload.sortOrder;
   if (payload.isActive !== undefined) data.isActive = payload.isActive;
